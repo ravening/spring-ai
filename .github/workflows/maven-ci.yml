@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         # Maven modules of this repo (bank-agent-mobile is an Expo app, not Maven).
-        module: [agent, bank-agent, chat, embabel-stock-agent]
+        module: [agent, bank-agent, bank-agent-azure, chat, embabel-stock-agent]
     steps:
       - uses: actions/checkout@v4
 

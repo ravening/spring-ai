@@ -8,6 +8,7 @@ This repository contains several Spring AI projects:
 | `agent/` | Agent lab: tool calling, MCP client/server, multi-agent workflow and live trace UI |
 | `embabel-stock-agent/` | Embabel multi-agent stock analyser: parallel research, live data, streaming chat, scoped RAG, MCP server/client and a Vue dashboard |
 | `bank-agent/` | Multi-agent banking assistant: per-customer chat with memory, scoped RAG file uploads, async "still working" runs and a separate bank MCP server exposing account/transaction tools |
+| `bank-agent-azure/` | Same banking assistant, fully Azure-hosted: Azure AI Foundry (chat/TTS/STT/embeddings), Azure AI Search RAG, Entra ID RBAC, Key Vault secrets, Blob Storage uploads, Application Insights, PostgreSQL memory — with Bicep infra in `bank-agent-azure/infra/` |
 
 ## Choosing an AI provider
 
