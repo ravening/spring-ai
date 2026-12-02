@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>bank-agent-azure</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>bank-agent-azure</name>
+    <description>Azure-hosted Spring AI multi-agent banking assistant: Azure AI Foundry models/TTS/STT/RAG, Entra ID RBAC, Key Vault, Blob Storage and Application Insights</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <spring-ai.version>2.0.2</spring-ai.version>
+        <!-- Azure SDK for Java BOM: manages azure-identity, azure-storage-blob,
+             azure-security-keyvault-secrets, azure-search-documents, ... -->
+        <azure-sdk-bom.version>1.3.9</azure-sdk-bom.version>
+        <!-- Azure Monitor OpenTelemetry distro (Application Insights). Not covered by
+             the Azure SDK BOM, so pinned explicitly. -->
+        <azure-monitor-opentelemetry.version>1.0.0</azure-monitor-opentelemetry.version>
+        <!-- Pinned explicitly: Spring Boot dependency management does not manage Temporal artifacts. -->
+        <temporal.version>1.41.1</temporal.version>
+        <!-- Boot 4.1.2 manages H2 2.4.240, whose CHECK (.. IN (..)) constraints are
+             misreported as invalid ("Check constraint invalid: CONSTRAINT_A") on any
+             connection other than the one that created them, breaking inserts into
+             SPRING_AI_CHAT_MEMORY. Fixed upstream in H2 2.5.x. -->
+        <h2.version>2.5.252</h2.version>
+        <app.main-class>com.example.bankazure.BankApplication</app.main-class>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.azure</groupId>
+                <artifactId>azure-sdk-bom</artifactId>
+                <version>${azure-sdk-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-chat-memory-repository-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-vector-store</artifactId>
+        </dependency>
+        <!-- Azure AI Search vector store for the production (azure profile) RAG pipeline. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-azure-store</artifactId>
+        </dependency>
+        <!-- Azure identity: DefaultAzureCredential / ManagedIdentityCredential for
+             Key Vault, Blob Storage and AI Search access from Azure-hosted compute. -->
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-identity</artifactId>
+        </dependency>
+        <!-- Azure Key Vault secrets (loaded into the Spring Environment at startup). -->
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-security-keyvault-secrets</artifactId>
+        </dependency>
+        <!-- Azure Blob Storage for user uploads and synthesized voice audio. -->
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-storage-blob</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-search-documents</artifactId>
+        </dependency>
+        <!-- Azure Monitor OpenTelemetry distro: exports traces/metrics/logs to
+             Application Insights when APPLICATIONINSIGHTS_CONNECTION_STRING is set. -->
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-monitor-opentelemetry-autoconfigure</artifactId>
+            <version>${azure-monitor-opentelemetry.version}</version>
+        </dependency>
+        <!-- Microsoft Entra ID: OAuth2 resource server with JWT validation and
+             role-based access control on /api/** (azure profile). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- Azure Database for PostgreSQL Flexible Server (chat memory, metadata). -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-tika-document-reader</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-transformers</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Temporal durable transfer runs (temporal-durable-agent-poc.md, phase 3). -->
+        <dependency>
+            <groupId>io.temporal</groupId>
+            <artifactId>temporal-spring-boot-starter</artifactId>
+            <version>${temporal.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.temporal</groupId>
+            <artifactId>temporal-testing</artifactId>
+            <version>${temporal.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>${app.main-class}</mainClass>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>mcp-server</id>
+            <properties>
+                <app.main-class>com.example.bankmcpazure.BankMcpServerApplication</app.main-class>
+            </properties>
+        </profile>
+    </profiles>
+</project>
