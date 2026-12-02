@@ -6,7 +6,7 @@ import java.util.Map;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.azure.security.keyvault.secrets.SecretClient;
 import com.azure.security.keyvault.secrets.SecretClientBuilder;
-import com.azure.security.keyvault.secrets.models.KeyVaultSecret;
+import com.azure.security.keyvault.secrets.models.SecretProperties;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.EnvironmentPostProcessor;
@@ -47,7 +47,7 @@ public class KeyVaultSecretsEnvironmentPostProcessor implements EnvironmentPostP
                 .credential(new DefaultAzureCredentialBuilder().build())
                 .buildClient();
         Map<String, Object> secrets = new HashMap<>();
-        for (KeyVaultSecret metadata : client.listPropertiesOfSecrets()) {
+        for (SecretProperties metadata : client.listPropertiesOfSecrets()) {
             String name = metadata.getName();
             String value = client.getSecret(name).getValue();
             secrets.put(name.replace('-', '_'), value);

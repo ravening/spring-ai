@@ -37,13 +37,14 @@ public class KnowledgeConfig {
             KnowledgeProperties properties) {
         return AzureVectorStore.builder(searchIndexClient, embeddingModel)
                 .indexName(properties.azureIndexName())
+                .initializeSchema(true)
                 .filterMetadataFields(List.of(
-                        AzureVectorStore.MetadataField.string("source"),
-                        AzureVectorStore.MetadataField.string("doc_id"),
-                        AzureVectorStore.MetadataField.string("filename"),
-                        AzureVectorStore.MetadataField.string("scope"),
-                        AzureVectorStore.MetadataField.string("conversation_id"),
-                        AzureVectorStore.MetadataField.string("user_id")))
+                        AzureVectorStore.MetadataField.text("source"),
+                        AzureVectorStore.MetadataField.text("doc_id"),
+                        AzureVectorStore.MetadataField.text("filename"),
+                        AzureVectorStore.MetadataField.text("scope"),
+                        AzureVectorStore.MetadataField.text("conversation_id"),
+                        AzureVectorStore.MetadataField.text("user_id")))
                 .build();
     }
 
