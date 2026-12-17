@@ -29,6 +29,7 @@ public class BankOrchestrator {
     private final AccountAgent accountAgent;
     private final TransactionAgent transactionAgent;
     private final KnowledgeAgent knowledgeAgent;
+    private final InvestmentAgent investmentAgent;
     private final GeneralAgent generalAgent;
     private final WriterAgent writer;
     private final CriticAgent critic;
@@ -41,6 +42,7 @@ public class BankOrchestrator {
             AccountAgent accountAgent,
             TransactionAgent transactionAgent,
             KnowledgeAgent knowledgeAgent,
+            InvestmentAgent investmentAgent,
             GeneralAgent generalAgent,
             WriterAgent writer,
             CriticAgent critic,
@@ -51,6 +53,7 @@ public class BankOrchestrator {
         this.accountAgent = accountAgent;
         this.transactionAgent = transactionAgent;
         this.knowledgeAgent = knowledgeAgent;
+        this.investmentAgent = investmentAgent;
         this.generalAgent = generalAgent;
         this.writer = writer;
         this.critic = critic;
@@ -91,6 +94,8 @@ public class BankOrchestrator {
                     transactionAgent.run(goal, assignment, conversationId, userId, trace);
             case "KNOWLEDGE" ->
                     knowledgeAgent.run(goal, assignment, conversationId, userId, trace);
+            case "INVEST" ->
+                    investmentAgent.run(goal, assignment, conversationId, userId, trace);
             default ->
                     generalAgent.run(goal, assignment, conversationId, userId, trace);
         };

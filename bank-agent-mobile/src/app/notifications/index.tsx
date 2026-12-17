@@ -6,6 +6,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import type { NotificationDto } from '@/lib/types';
 
+const TYPE_ICON: Record<string, string> = {
+  INSIGHT: '💡',
+  INVEST: '📈',
+  TRANSFER: '💸',
+  REMINDER: '⏰',
+};
+
 /** Best-effort parse of the rich detail JSON; the authoritative copy stays on the server. */
 function detailLines(detail: string | null): string | null {
   if (!detail) return null;
@@ -90,7 +97,9 @@ export default function NotificationsScreen() {
             >
               <View style={styles.rowTop}>
                 {!item.read && <View style={styles.dot} />}
-                <Text style={[styles.title, item.read && styles.dim]}>{item.title}</Text>
+                <Text style={[styles.title, item.read && styles.dim]}>
+                  {TYPE_ICON[item.type] ?? '🔔'} {item.title}
+                </Text>
                 <Text style={styles.time}>{timeLabel(item.createdAt)}</Text>
               </View>
               <Text style={[styles.body, item.read && styles.dim]}>{item.body}</Text>

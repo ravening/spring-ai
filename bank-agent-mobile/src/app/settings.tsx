@@ -7,6 +7,16 @@ import { appStorage } from '@/lib/storage';
 import { isOnDeviceSttAvailable } from '@/lib/speech';
 import type { AppSettings } from '@/lib/storage';
 
+const PROACTIVE_CATEGORIES: { key: string; label: string; description: string }[] = [
+  { key: 'spending', label: 'Spending checks', description: 'Daily spending vs. your average' },
+  { key: 'upcoming', label: 'Upcoming payments', description: 'Balance projection for the next 30 days' },
+  { key: 'portfolio', label: 'Investment reports', description: 'Daily/weekly portfolio performance' },
+  { key: 'monthly', label: 'Monthly insight', description: 'Income vs. spending and SIP suggestions' },
+  { key: 'market', label: 'Market overview', description: 'Weekly growing sectors' },
+  { key: 'kids', label: 'Kids plans', description: 'Compounding projections for kids accounts' },
+  { key: 'invest', label: 'Investment executions', description: 'Confirmation after each automatic investment' },
+];
+
 function SettingRow({
   label, description, value, onValueChange,
 }: { label: string; description?: string; value: boolean; onValueChange: (value: boolean) => void }) {
@@ -27,6 +37,28 @@ export default function SettingsScreen() {
   useEffect(() => {
     void api.pushStatus().then((status) => setPushEnabled(status.enabled)).catch(() => undefined);
   }, []);
+  // Proactive-notification preferences are authoritative on the server; load them
+  // once and mirror into local settings so the toggles render instantly.
+  useEffect(() => {
+    if (!userId) return;
+    void api.getPreferences(userId).then((prefs) => {
+      const muted: Record<string, boolean> = {};
+      for (const [category, enabled] of Object.entries(prefs)) {
+        if (!enabled) muted[category] = true;
+      }
+      updateSettings({ proactiveMuted: muted });
+    }).catch(() => undefined);
+  }, [userId]);
+
+  const toggleProactive = (category: string, enabled: boolean) => {
+    const proactiveMuted = { ...settings.proactiveMuted };
+    if (enabled) delete proactiveMuted[category];
+    else proactiveMuted[category] = true;
+    updateSettings({ proactiveMuted });
+    if (userId) {
+      void api.updatePreferences(userId, { [category]: enabled }).catch(() => undefined);
+    }
+  };
   const [url, setUrl] = useState(settings.apiBaseUrl);
   const onDevice = isOnDeviceSttAvailable();
 
@@ -88,6 +120,21 @@ export default function SettingsScreen() {
         onValueChange={(value) => patch({ notificationsEnabled: value })}
       />
       <Text style={styles.hint}>Remote push on server: {pushEnabled ? 'enabled' : 'disabled'}</Text>
+
+      <Text style={styles.section}>Proactive agent</Text>
+      <Text style={styles.hint}>
+        The agent keeps analyzing your account in the background. Muting a category stops the
+        notifications only — results are still stored and visible under Insights.
+      </Text>
+      {PROACTIVE_CATEGORIES.map((category) => (
+        <SettingRow
+          key={category.key}
+          label={category.label}
+          description={category.description}
+          value={!settings.proactiveMuted[category.key]}
+          onValueChange={(value) => toggleProactive(category.key, value)}
+        />
+      ))}
 
       <Text style={styles.section}>Privacy</Text>
       <SettingRow

@@ -12,7 +12,15 @@ import type {
   JobDetails,
   JobDto,
   NotificationPage,
+  NotificationPreferences,
+  AccountPortfolio,
+  Instrument,
+  KidsAccount,
+  OrderRow,
+  ProjectionPoint,
+  ProactiveInsight,
   PushStatus,
+  ReportRow,
   RunStatus,
   StartRunResponse,
   ToolStatus,
@@ -37,10 +45,10 @@ export class ApiError extends Error {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** URL query parameters. Empty/undefined values are dropped. */
-  params?: Record<string, string | undefined | null>;
+  params?: Record<string, string | number | undefined | null>;
   /** Multipart form data (used for uploads and voice). */
   form?: FormData;
   signal?: AbortSignal;
@@ -230,6 +238,104 @@ export class BankApiClient {
 
   runJobNow(id: string, userId: string): Promise<JobDto> {
     return this.request<JobDto>(`/api/jobs/${encodeURIComponent(id)}/run`, { method: 'POST', params: { userId } });
+  }
+
+  // ---- Proactive agent: stored insights + notification preferences ----
+
+  getInsights(userId: string, type?: string, limit = 50): Promise<ProactiveInsight[]> {
+    return this.request<ProactiveInsight[]>('/api/proactive/insights', { params: { userId, type, limit } });
+  }
+
+  getPreferences(userId: string): Promise<NotificationPreferences> {
+    return this.request<NotificationPreferences>('/api/proactive/preferences', { params: { userId } });
+  }
+
+  updatePreferences(userId: string, changes: NotificationPreferences): Promise<NotificationPreferences> {
+    return this.request<NotificationPreferences>('/api/proactive/preferences', {
+      method: 'PUT',
+      params: { userId },
+      body: changes,
+    });
+  }
+
+  // ---- Investments: instruments, portfolio, plans (recurring invest jobs) ----
+
+  listInstruments(userId: string): Promise<Instrument[]> {
+    return this.request<Instrument[]>('/api/invest/instruments', { params: { userId } });
+  }
+
+  getPortfolio(userId: string): Promise<AccountPortfolio[]> {
+    return this.request<AccountPortfolio[]>('/api/invest/portfolio', { params: { userId } });
+  }
+
+  getFamilySummary(userId: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('/api/invest/portfolio/family', { params: { userId } });
+  }
+
+  listOrders(userId: string, limit = 50): Promise<OrderRow[]> {
+    return this.request<OrderRow[]>('/api/invest/orders', { params: { userId, limit } });
+  }
+
+  listInvestPlans(userId: string): Promise<JobDto[]> {
+    return this.request<JobDto[]>('/api/invest/plans', { params: { userId } });
+  }
+
+  pauseInvestPlan(id: string, userId: string): Promise<JobDto> {
+    return this.request<JobDto>(`/api/invest/plans/${encodeURIComponent(id)}/pause`, {
+      method: 'POST', params: { userId },
+    });
+  }
+
+  resumeInvestPlan(id: string, userId: string): Promise<JobDto> {
+    return this.request<JobDto>(`/api/invest/plans/${encodeURIComponent(id)}/resume`, {
+      method: 'POST', params: { userId },
+    });
+  }
+
+  cancelInvestPlan(id: string, userId: string): Promise<{ id: string; status: string }> {
+    return this.request(`/api/invest/plans/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST', params: { userId },
+    });
+  }
+
+  // ---- Kids (custodial) accounts ----
+
+  listKidsAccounts(userId: string): Promise<KidsAccount[]> {
+    return this.request<KidsAccount[]>('/api/kids/accounts', { params: { userId } });
+  }
+
+  createKidsAccount(userId: string, childName: string, birthDate: string): Promise<KidsAccount> {
+    return this.request<KidsAccount>('/api/kids/accounts', {
+      method: 'POST', params: { userId }, body: { childName, birthDate },
+    });
+  }
+
+  depositToKids(userId: string, accountId: string, fromAccountId: string, amount: number): Promise<TransferResultDto> {
+    return this.request<TransferResultDto>(`/api/kids/accounts/${encodeURIComponent(accountId)}/deposit`, {
+      method: 'POST', params: { userId }, body: { fromAccountId, amount },
+    });
+  }
+
+  kidsProjection(userId: string, accountId: string, monthlyAmount: number, years: number, annualReturnPct = 7): Promise<ProjectionPoint[]> {
+    return this.request<ProjectionPoint[]>(`/api/kids/accounts/${encodeURIComponent(accountId)}/projection`, {
+      params: { userId, monthlyAmount, years, annualReturnPct },
+    });
+  }
+
+  // ---- Tax reports (CSV/PDF) ----
+
+  listReports(userId: string): Promise<ReportRow[]> {
+    return this.request<ReportRow[]>('/api/reports', { params: { userId } });
+  }
+
+  generateTaxReport(userId: string, year: number, format: 'csv' | 'pdf', scope: string): Promise<ReportRow> {
+    return this.request<ReportRow>('/api/reports/tax', {
+      method: 'POST', params: { userId, year, format, scope },
+    });
+  }
+
+  reportDownloadUrl(reportId: string, userId: string): string {
+    return `${this.baseUrl}/api/reports/${encodeURIComponent(reportId)}/download?userId=${encodeURIComponent(userId)}`;
   }
 
   listUsers(): Promise<BankUser[]> {

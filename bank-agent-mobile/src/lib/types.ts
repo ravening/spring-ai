@@ -227,6 +227,92 @@ export interface JobDetails {
   runs: JobRunDto[];
 }
 
+/** A stored proactive-agent insight (mirrors ProactiveStore.InsightRow). */
+export interface ProactiveInsight {
+  id: number;
+  userId: string;
+  type: string;
+  category: string;
+  title: string;
+  body: string;
+  detail: string | null;
+  period: string;
+  createdAt: number;
+}
+
+/** Per-category proactive notification preferences (category -> enabled). */
+export type NotificationPreferences = Record<string, boolean>;
+
+export interface Instrument {
+  symbol: string;
+  name: string;
+  kind: string;
+  sector: string;
+  currency: string;
+  price: number;
+  dayChangePct: number;
+}
+
+export interface Holding {
+  accountId: string;
+  symbol: string;
+  quantity: number;
+  avgPrice: number;
+  invested: number;
+  currentValue: number;
+  profitLoss: number;
+}
+
+export interface AccountPortfolio {
+  accountId: string;
+  accountName: string;
+  owner: string;
+  cashBalance: number;
+  currency: string;
+  holdings: Holding[];
+  totalInvested: number;
+  totalValue: number;
+  totalProfitLoss: number;
+}
+
+export interface OrderRow {
+  id: string;
+  userId: string;
+  accountId: string;
+  symbol: string;
+  amount: number;
+  price: number;
+  quantity: number;
+  currency: string;
+  createdAt: number;
+}
+
+export interface KidsAccount {
+  accountId: string;
+  parentUserId: string;
+  childName: string;
+  birthDate: string;
+  balance: number;
+  currency: string;
+  adult: boolean;
+}
+
+export interface ProjectionPoint {
+  year: number;
+  value: number;
+}
+
+export interface ReportRow {
+  id: string;
+  userId: string;
+  filename: string;
+  format: string;
+  scope: string;
+  year: number;
+  sizeBytes: number;
+  createdAt: number;
+}
+
 /** A message shown in the chat UI. `localId` is stable for animation keys. */
 export interface ChatItem {
   id: string;

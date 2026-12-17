@@ -45,6 +45,7 @@ public class BankData {
     private final Map<String, List<BankAccount>> accounts = new ConcurrentHashMap<>();
     private final Map<String, List<BankTransaction>> transactions = new ConcurrentHashMap<>();
     private final Map<String, List<BankCard>> cards = new ConcurrentHashMap<>();
+    private final Map<String, List<UpcomingPayment>> upcomingPayments = new ConcurrentHashMap<>();
 
     public BankData(UserDirectory users) {
         this.users = users;
@@ -140,6 +141,21 @@ public class BankData {
     public List<BankCard> cards(String userId) {
         requireKnownUser(userId);
         return List.copyOf(cards.getOrDefault(userId, List.of()));
+    }
+
+    /** Recurring obligations (rent, utilities, subscriptions) with their next due date. */
+    public List<UpcomingPayment> upcomingPayments(String userId) {
+        requireKnownUser(userId);
+        return List.copyOf(upcomingPayments.getOrDefault(userId, List.of()));
+    }
+
+    /** Upcoming payments due within {@code days} from today, soonest first. */
+    public List<UpcomingPayment> upcomingPayments(String userId, int days) {
+        LocalDate horizon = LocalDate.now().plusDays(Math.max(0, days));
+        return upcomingPayments(userId).stream()
+                .filter(p -> !p.nextDueDate().isAfter(horizon))
+                .sorted(Comparator.comparing(UpcomingPayment::nextDueDate))
+                .toList();
     }
 
     public String profile(String userId) {
@@ -270,6 +286,35 @@ public class BankData {
         accounts.put(userId, userAccounts);
         transactions.put(userId, List.copyOf(txns));
         cards.put(userId, userCards);
+        upcomingPayments.put(userId, List.copyOf(seedUpcomingPayments(userId, checkingId, currency, today, rnd)));
+    }
+
+    private List<UpcomingPayment> seedUpcomingPayments(String userId, String checkingId, String currency,
+            LocalDate today, Random rnd) {
+        List<UpcomingPayment> payments = new ArrayList<>();
+        int[] seq = { 1 };
+        // Rent on the 3rd, utilities mid-month, subscriptions at month end.
+        LocalDate rentDay = today.withDayOfMonth(3);
+        if (rentDay.isBefore(today)) {
+            rentDay = rentDay.plusMonths(1);
+        }
+        payments.add(new UpcomingPayment("UP-" + userId.toUpperCase(Locale.ROOT) + "-" + seq[0]++, checkingId,
+                "Landlord", "RENT", bd(userId.equals("carol") ? 1450 : 950), currency, rentDay, "MONTHLY"));
+        LocalDate utilitiesDay = today.withDayOfMonth(15);
+        if (utilitiesDay.isBefore(today)) {
+            utilitiesDay = utilitiesDay.plusMonths(1);
+        }
+        payments.add(new UpcomingPayment("UP-" + userId.toUpperCase(Locale.ROOT) + "-" + seq[0]++, checkingId,
+                "Stadtwerke", "UTILITIES", bd(120 + rnd.nextInt(60)), currency, utilitiesDay, "MONTHLY"));
+        LocalDate subsDay = today.withDayOfMonth(Math.min(25, today.lengthOfMonth()));
+        if (subsDay.isBefore(today)) {
+            subsDay = subsDay.plusMonths(1);
+        }
+        payments.add(new UpcomingPayment("UP-" + userId.toUpperCase(Locale.ROOT) + "-" + seq[0]++, checkingId,
+                "Netflix", "SUBSCRIPTIONS", bd(15.99), currency, subsDay, "MONTHLY"));
+        payments.add(new UpcomingPayment("UP-" + userId.toUpperCase(Locale.ROOT) + "-" + seq[0]++, checkingId,
+                "Fitness First", "SUBSCRIPTIONS", bd(49.90), currency, subsDay.plusDays(2), "MONTHLY"));
+        return payments;
     }
 
     private void addSpending(List<BankTransaction> txns, int[] seq, Random rnd, String accountId,

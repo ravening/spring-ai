@@ -196,7 +196,12 @@ public class JobService {
     }
 
     public JobDto update(HttpServletRequest http, String id, UpdateJobRequest request) {
-        String user = users.resolve(AuthSupport.currentUserId(http, request.userId())).id();
+        return updateForUser(AuthSupport.currentUserId(http, request.userId()), id, request);
+    }
+
+    /** Agent-tool entry point for updates, with the userId already verified by the tool context. */
+    public JobDto updateForUser(String userId, String id, UpdateJobRequest request) {
+        String user = users.resolve(userId).id();
         JobDto job = get(user, id).job();
         if (job.status().equals("CANCELLED") || job.status().equals("DONE") || job.status().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot edit a finished job");

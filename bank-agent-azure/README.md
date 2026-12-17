@@ -45,6 +45,35 @@ Browser UI (static/index.html)
 └───────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+## Proactive agent, automated investments, kids accounts and tax reports
+
+Besides the reactive chat agent, the app now runs a **proactive agent** in the
+background (`proactive/` package, enabled via `bank.proactive.enabled`). It analyzes
+every customer on a schedule and **always stores** the results in `proactive_insights`
+(visible in the app under *Insights* and via `GET /api/proactive/insights`); push/inbox
+notifications per category can be muted in Settings or via `PUT /api/proactive/preferences`
+— muted categories are still analyzed and stored.
+
+Analyses: daily spending check, daily upcoming-payments/balance projection, daily
+investment report, monthly income-vs-spending insight (SIP vs. lumpsum suggestions),
+weekly market sector overview, weekly kids compounding plan.
+
+Automated investments (SIPs): ask the agent *"invest 200 every month in VWCE"* or use the
+*Invest* tab. Plans are recurring `invest` jobs (`InvestmentJobExecutor`) that move real
+money from a funding account into an investment account (or a custodial kids account)
+with idempotent orders; plans can be modified, paused, resumed or cancelled
+(`POST /api/invest/plans/{id}/...`). The investment report covers own and kids accounts
+(`scope=me|kids|all`).
+
+Kids accounts (`kids/` package, `KITS` accounts): parent-controlled until the child turns
+18 (withdrawals blocked before that), with a compound-growth projection endpoint used for
+the "how it grows for your kid" chart.
+
+Tax reports (`report/` package): `POST /api/reports/tax?year=&format=csv|pdf&scope=bank|invest|kids|all`
+generates a yearly summary file (dependency-free CSV/PDF writer) downloadable from
+`GET /api/reports/{id}/download`; the agent can also generate it via the
+`generate_tax_report` tool.
+
 ## Quick start (local)
 
 ```bash

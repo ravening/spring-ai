@@ -24,6 +24,8 @@ export interface AppSettings {
   streamingEnabled: boolean;
   biometricLock: boolean;
   notificationsEnabled: boolean;
+  /** Locally cached proactive-notification mute map (category -> muted); synced to the backend. */
+  proactiveMuted: Record<string, boolean>;
   apiBaseUrl: string;
 }
 
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   streamingEnabled: true,
   biometricLock: false,
   notificationsEnabled: true,
+  proactiveMuted: {},
   apiBaseUrl: getApiBaseUrl(),
 };
 

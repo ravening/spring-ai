@@ -27,6 +27,10 @@ public class RouterAgent {
                         - KNOWLEDGE: bank policies, products, fees, security, limits, or anything
                           found in uploaded documents (use the conversation history to spot
                           follow-ups about documents or policies)
+                        - INVEST: investments, investment plans (SIPs), portfolio performance,
+                          kids accounts, investing for children, tax reports (create/modify/
+                          cancel plans, "invest 200 per month in VWCE", "how are my
+                          investments doing", "tax summary PDF")
                         - GENERAL: greetings, small talk, advice, or anything else
 
                         In the note field, extract the concrete parameters for the domain agent:
