@@ -74,6 +74,15 @@ export default function ConversationsScreen() {
               </View>
             </TouchableOpacity>
           )}
+          <TouchableOpacity onPress={() => router.push('/insights')} accessibilityLabel="Proactive insights">
+            <Text style={styles.toolButton}>💡 Insights</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/invest')} accessibilityLabel="Investments">
+            <Text style={styles.toolButton}>📈 Invest</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/kids')} accessibilityLabel="Kids accounts">
+            <Text style={styles.toolButton}>🧒 Kids</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/debug')} accessibilityLabel="Connection and tools">
             <Text style={styles.toolButton}>⚙︎ Tools</Text>
           </TouchableOpacity>

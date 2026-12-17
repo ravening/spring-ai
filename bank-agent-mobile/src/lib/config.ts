@@ -64,7 +64,7 @@ export function getApiBaseUrl(): string {
   return resolveConfig(fromEnv, fromExtra, platformDefault).baseUrl;
 }
 
-export function buildUrl(baseUrl: string, path: string, params?: Record<string, string | undefined | null>): string {
+export function buildUrl(baseUrl: string, path: string, params?: Record<string, string | number | undefined | null>): string {
   const url = normalizeBaseUrl(baseUrl) + (path.startsWith('/') ? path : `/${path}`);
   if (!params) return url;
   const query = Object.entries(params)

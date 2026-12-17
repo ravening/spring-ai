@@ -97,6 +97,33 @@ bank:
     lease-seconds: ${BANK_JOBS_LEASE_SECONDS:60}
   notifications:
     page-size: ${BANK_NOTIFICATIONS_PAGE_SIZE:100}
+  # Proactive agent: background analyses per customer. Results are always stored in
+  # proactive_insights; notifications respect per-category user preferences.
+  proactive:
+    enabled: ${BANK_PROACTIVE_ENABLED:true}
+    poll-interval: ${BANK_PROACTIVE_POLL_INTERVAL:60s}
+    analyses:
+      spending:
+        enabled: ${BANK_PROACTIVE_SPENDING_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_SPENDING_INTERVAL:1440}
+      upcoming:
+        enabled: ${BANK_PROACTIVE_UPCOMING_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_UPCOMING_INTERVAL:1440}
+      portfolio:
+        enabled: ${BANK_PROACTIVE_PORTFOLIO_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_PORTFOLIO_INTERVAL:1440}
+      monthly:
+        enabled: ${BANK_PROACTIVE_MONTHLY_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_MONTHLY_INTERVAL:43200}
+      market:
+        enabled: ${BANK_PROACTIVE_MARKET_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_MARKET_INTERVAL:10080}
+      kids:
+        enabled: ${BANK_PROACTIVE_KIDS_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_KIDS_INTERVAL:10080}
+  # Automated investments: per-order cap for 'invest' jobs (SIPs).
+  invest:
+    max-order-amount: ${BANK_INVEST_MAX_ORDER_AMOUNT:10000}
   rate-limit:
     enabled: ${BANK_RATE_LIMIT_ENABLED:true}
     jobs-per-minute: ${BANK_RATE_LIMIT_JOBS_PER_MINUTE:20}

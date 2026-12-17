@@ -139,6 +139,9 @@ function RootStack() {
         <Stack.Screen name="conversations/index" options={{ title: 'Conversations' }} />
         <Stack.Screen name="conversations/[id]" options={{ title: 'Chat' }} />
         <Stack.Screen name="notifications/index" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="insights/index" options={{ title: 'Insights' }} />
+        <Stack.Screen name="invest/index" options={{ title: 'Invest' }} />
+        <Stack.Screen name="kids/index" options={{ title: 'Kids accounts' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="debug" options={{ title: 'Connection & tools' }} />
       </Stack>

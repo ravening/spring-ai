@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Set;
 
 import com.example.bankazure.core.TracingToolCallback;
+import com.example.bankazure.invest.InvestmentTools;
+import com.example.bankazure.kids.KidsTools;
+import com.example.bankazure.proactive.ProactiveTools;
+import com.example.bankazure.report.ReportTools;
 
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
@@ -17,13 +21,18 @@ public class LocalToolCatalog {
 
     /** Tools that need the current conversation/user scope injected from the tool context. */
     private static final Set<String> CONTEXT_SCOPED = Set.of(
-            KNOWLEDGE_TOOL, "schedule_job", "list_jobs", "cancel_job", "job_details", "transfer_money");
+            KNOWLEDGE_TOOL, "schedule_job", "list_jobs", "cancel_job", "job_details", "transfer_money",
+            "create_investment_plan", "list_investment_plans", "modify_investment_plan",
+            "cancel_investment_plan", "investment_report", "list_kids_accounts", "create_kids_account",
+            "kids_projection", "latest_insights", "generate_tax_report");
 
     private final List<ToolCallback> callbacks;
 
-    public LocalToolCatalog(LocalTools localTools, ScheduledJobTools scheduledJobTools, TransferTools transferTools) {
+    public LocalToolCatalog(LocalTools localTools, ScheduledJobTools scheduledJobTools, TransferTools transferTools,
+            InvestmentTools investmentTools, KidsTools kidsTools, ProactiveTools proactiveTools, ReportTools reportTools) {
         this.callbacks = Arrays.stream(MethodToolCallbackProvider.builder()
-                        .toolObjects(localTools, scheduledJobTools, transferTools)
+                        .toolObjects(localTools, scheduledJobTools, transferTools, investmentTools, kidsTools,
+                                proactiveTools, reportTools)
                         .build()
                         .getToolCallbacks())
                 .map(LocalToolCatalog::decorate)

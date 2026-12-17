@@ -53,6 +53,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     streamingEnabled: true,
     biometricLock: false,
     notificationsEnabled: true,
+    proactiveMuted: {},
     apiBaseUrl: api.baseUrl,
   });
   const [booted, setBooted] = useState(false);

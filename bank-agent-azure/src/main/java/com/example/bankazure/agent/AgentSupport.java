@@ -22,6 +22,7 @@ final class AgentSupport {
             case "CARDS", "CARD" -> "CARDS";
             case "PROFILE", "CUSTOMER" -> "PROFILE";
             case "KNOWLEDGE", "POLICY", "POLICIES", "PRODUCT", "FEE", "FEES", "RAG", "DOCUMENT" -> "KNOWLEDGE";
+            case "INVEST", "INVESTMENT", "INVESTMENTS", "SIP", "PORTFOLIO", "STOCK", "STOCKS", "ETF", "KIDS", "TAX" -> "INVEST";
             default -> "GENERAL";
         };
     }
