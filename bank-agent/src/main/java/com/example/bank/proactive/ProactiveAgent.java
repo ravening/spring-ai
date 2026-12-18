@@ -40,6 +40,9 @@ public class ProactiveAgent {
         if (id == Long.MIN_VALUE) {
             return id;
         }
+        if (insight.detail() != null && Boolean.TRUE.equals(insight.detail().get("suppressNotification"))) {
+            return id;
+        }
         if (!preferences.isEnabled(userId, insight.category())) {
             log.debug("Notification muted for category {} (user {}) — insight stored only", insight.category(), userId);
             return id;

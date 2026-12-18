@@ -6,12 +6,15 @@ import { useApp } from '@/state/AppContext';
 import { appStorage } from '@/lib/storage';
 import { isOnDeviceSttAvailable } from '@/lib/speech';
 import type { AppSettings } from '@/lib/storage';
+import type { ProactiveSettings } from '@/lib/types';
 
 const PROACTIVE_CATEGORIES: { key: string; label: string; description: string }[] = [
   { key: 'spending', label: 'Spending checks', description: 'Daily spending vs. your average' },
+  { key: 'weekly', label: 'Weekly spending digest', description: 'Groceries, health, restaurants and junk-food trends' },
+  { key: 'yearly', label: 'Yearly opportunity summary', description: 'Annual categories and hypothetical investment comparisons' },
   { key: 'upcoming', label: 'Upcoming payments', description: 'Balance projection for the next 30 days' },
   { key: 'portfolio', label: 'Investment reports', description: 'Daily/weekly portfolio performance' },
-  { key: 'monthly', label: 'Monthly insight', description: 'Income vs. spending and SIP suggestions' },
+  { key: 'monthly', label: 'Monthly insight', description: 'Income vs. spending and category suggestions' },
   { key: 'market', label: 'Market overview', description: 'Weekly growing sectors' },
   { key: 'kids', label: 'Kids plans', description: 'Compounding projections for kids accounts' },
   { key: 'invest', label: 'Investment executions', description: 'Confirmation after each automatic investment' },
@@ -34,6 +37,9 @@ function SettingRow({
 export default function SettingsScreen() {
   const { settings, updateSettings, showToast, userId, authEnabled, logout } = useApp();
   const [pushEnabled, setPushEnabled] = useState(false);
+  const [proactiveSettings, setProactiveSettings] = useState<ProactiveSettings | null>(null);
+  const [timezone, setTimezone] = useState('UTC');
+  const [savingProactiveSettings, setSavingProactiveSettings] = useState(false);
   useEffect(() => {
     void api.pushStatus().then((status) => setPushEnabled(status.enabled)).catch(() => undefined);
   }, []);
@@ -50,6 +56,14 @@ export default function SettingsScreen() {
     }).catch(() => undefined);
   }, [userId]);
 
+  useEffect(() => {
+    if (!userId) return;
+    void api.getProactiveSettings(userId).then((loaded) => {
+      setProactiveSettings(loaded);
+      setTimezone(loaded.timezone);
+    }).catch(() => undefined);
+  }, [userId]);
+
   const toggleProactive = (category: string, enabled: boolean) => {
     const proactiveMuted = { ...settings.proactiveMuted };
     if (enabled) delete proactiveMuted[category];
@@ -59,6 +73,21 @@ export default function SettingsScreen() {
       void api.updatePreferences(userId, { [category]: enabled }).catch(() => undefined);
     }
   };
+
+  const saveProactiveSettings = (next: ProactiveSettings) => {
+    setProactiveSettings(next);
+    setTimezone(next.timezone);
+    if (!userId) return;
+    setSavingProactiveSettings(true);
+    void api.updateProactiveSettings(userId, next).then((saved) => {
+      setProactiveSettings(saved);
+      setTimezone(saved.timezone);
+      showToast('Spending insight settings saved');
+    }).catch(() => showToast('Could not save spending insight settings')).finally(() => {
+      setSavingProactiveSettings(false);
+    });
+  };
+
   const [url, setUrl] = useState(settings.apiBaseUrl);
   const onDevice = isOnDeviceSttAvailable();
 
@@ -136,6 +165,37 @@ export default function SettingsScreen() {
         />
       ))}
 
+      <Text style={styles.section}>Spending insights</Text>
+      <Text style={styles.hint}>Used for weekly, monthly and yearly delivery times.</Text>
+      <TextInput
+        style={styles.input}
+        value={timezone}
+        onChangeText={setTimezone}
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel="Insight timezone"
+        placeholder="UTC or Europe/Berlin"
+      />
+      <SettingRow
+        label="AI merchant classification"
+        description="Allow unresolved merchant descriptions to be classified by the configured AI model; low-confidence results stay unknown"
+        value={proactiveSettings?.aiClassificationEnabled ?? true}
+        onValueChange={(value) => saveProactiveSettings({
+          timezone: timezone.trim() || 'UTC',
+          aiClassificationEnabled: value,
+        })}
+      />
+      <TouchableOpacity
+        style={[styles.button, savingProactiveSettings && styles.buttonDisabled]}
+        disabled={savingProactiveSettings}
+        onPress={() => saveProactiveSettings({
+          timezone: timezone.trim() || 'UTC',
+          aiClassificationEnabled: proactiveSettings?.aiClassificationEnabled ?? true,
+        })}
+      >
+        <Text style={styles.buttonText}>{savingProactiveSettings ? 'Saving…' : 'Save insight settings'}</Text>
+      </TouchableOpacity>
+
       <Text style={styles.section}>Privacy</Text>
       <SettingRow
         label="Biometric app lock"
@@ -191,6 +251,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#CBDAD2', borderRadius: 8, padding: 10, backgroundColor: '#FFFFFF', fontSize: 14 },
   button: { backgroundColor: '#0B6E4F', borderRadius: 8, padding: 12, alignItems: 'center', marginTop: 8 },
   buttonText: { color: '#FFFFFF', fontWeight: '700' },
+  buttonDisabled: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: '#E1EAE5' },
   rowText: { flex: 1, paddingRight: 12 },
   label: { fontSize: 15, color: '#10251B' },

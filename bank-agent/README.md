@@ -15,7 +15,23 @@ notifications per category can be muted in Settings or via `PUT /api/proactive/p
 
 Analyses: daily spending check, daily upcoming-payments/balance projection, daily
 investment report, monthly income-vs-spending insight (SIP vs. lumpsum suggestions),
-weekly market sector overview, weekly kids compounding plan.
+weekly market sector overview, weekly kids compounding plan, a combined weekly spending
+digest, a calendar-month category summary, and a previous-calendar-year spending and
+investment comparison.
+
+Spending insights use the server-side `TransactionSource` boundary. `BankData` is the
+demo adapter and covers the previous calendar year plus current year-to-date; a production
+adapter can supply real card transactions without changing the analyzers. Deterministic
+merchant/category rules run first, and unresolved merchants can use structured Spring AI
+classification only when the user enables AI classification in Settings. AI results are
+cached by a hashed merchant/description fingerprint; low-confidence or failed results stay
+`UNKNOWN`. Users control their timezone, AI consent, and weekly/monthly/yearly notification
+preferences through `GET`/`PUT /api/proactive/settings` and `/api/proactive/preferences`.
+Weekly digests cover the previous Monday–Sunday, monthly insights the previous calendar
+month, and yearly insights the previous calendar year, all at 09:00 in the user's timezone.
+Amounts remain separated by currency. Annual VWCE comparisons are hypothetical illustrations
+using demo prices, with January 1 lump-sum and purchase-date investment scenarios; they
+exclude fees, taxes, dividends, and currency conversion and are not financial advice.
 
 Automated investments (SIPs): ask the agent *"invest 200 every month in VWCE"* or use the
 *Invest* tab. Plans are recurring `invest` jobs (`InvestmentJobExecutor`) that move real
@@ -94,9 +110,11 @@ Browser UI (static/index.html)
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-All banking facts come from the MCP server — the agent app never touches bank data
-in code, so per-user scoping is enforced at the MCP boundary. Local `@Tool`s are only
-for app-internal capabilities (RAG retrieval, arithmetic, time).
+Reactive chat banking facts come from the MCP server, so per-user scoping is enforced at
+the MCP boundary. Background proactive analyzers instead use the app-internal
+`TransactionSource` (`BankData` in the demo), also scoped by user; production can replace
+that adapter with a real transaction provider. Local `@Tool`s are only for app-internal
+capabilities (RAG retrieval, arithmetic, time).
 
 ## Features
 
@@ -143,6 +161,9 @@ for app-internal capabilities (RAG retrieval, arithmetic, time).
 | `GET /api/documents?userId=&conversationId=` | visible uploads |
 | `DELETE /api/documents/{id}?userId=` | delete upload and its chunks |
 | `GET /api/tools`, `GET /api/mcp/status`, `POST /api/mcp/refresh` | tool/MCP introspection |
+| `GET /api/proactive/insights?userId=&type=` | stored proactive insights, optionally filtered by type |
+| `GET`/`PUT /api/proactive/preferences` | per-user proactive notification preferences |
+| `GET`/`PUT /api/proactive/settings` | per-user timezone and AI-classification consent |
 
 ## Configuration (env vars)
 
@@ -158,6 +179,9 @@ for app-internal capabilities (RAG retrieval, arithmetic, time).
 | `BANK_RAG_ENABLED`, `BANK_RAG_TOP_K`, `BANK_RAG_SIMILARITY_THRESHOLD`, `BANK_RAG_VECTOR_STORE_FILE` | `true`, `4`, `0.25`, `data/bank-vector-store.json` |
 | `BANK_CHAT_MEMORY_MAX_MESSAGES` | `40` |
 | `BANK_AGENTS_MAX_REVISIONS` | `2` |
+| `BANK_PROACTIVE_ENABLED`, `BANK_PROACTIVE_TIMEZONE` | `true`, `UTC`; per-user settings override the default timezone |
+| `BANK_PROACTIVE_AI_CLASSIFICATION_ENABLED`, `BANK_PROACTIVE_CLASSIFICATION_MIN_CONFIDENCE` | `true`, `0.75`; each user must also grant AI consent |
+| `BANK_PROACTIVE_WEEKLY_MIN_JUNK_COUNT`, `BANK_PROACTIVE_PROJECTION_SYMBOL` | `3`, `VWCE`; demo-only insight configuration |
 | `BANK_UPLOADS_DIR`, `BANK_EMBEDDING_CACHE_DIR` | `data/uploads`, `data/model-cache` |
 | `BANK_VOICE_ENABLED` | `false` — set `true` to enable voice chat (mic button in the UI) |
 | `AUDIO_API_KEY`, `AUDIO_BASE_URL` | used when `AI_PROVIDER=deeprelay`; required when voice is enabled; default base URL `https://api.openai.com/v1` (DeepRelay does not proxy the OpenAI audio endpoints) |
@@ -176,7 +200,8 @@ Voice can also be pointed at Azure while chat stays on DeepRelay: set
 `bank.voice.api-key` to the Azure key and the `bank.voice.*-model` deployments.
 
 The mobile app (`../bank-agent-mobile`) talks to the same REST/SSE endpoints and
-needs no changes; it discovers server voice through `GET /api/voice/status`.
+discovers server voice through `GET /api/voice/status`; it also has dedicated Insights
+and proactive Settings screens.
 
 Voice chat: with server voice enabled, the browser records audio (`MediaRecorder`)
 and posts it to `POST /api/chat/voice`; the server transcribes it (STT) and runs the

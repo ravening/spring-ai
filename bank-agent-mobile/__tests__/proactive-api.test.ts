@@ -43,6 +43,25 @@ describe('proactive / invest / kids / reports API', () => {
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({ portfolio: false });
   });
 
+  it('reads and updates proactive settings', async () => {
+    const { client, calls } = makeClient((_url, init) => json(
+      init?.method === 'PUT'
+        ? { timezone: 'Europe/Berlin', aiClassificationEnabled: false }
+        : { timezone: 'UTC', aiClassificationEnabled: true },
+    ));
+    await client.getProactiveSettings('alice');
+    expect(calls[0].url).toContain('/api/proactive/settings');
+    await client.updateProactiveSettings('alice', {
+      timezone: 'Europe/Berlin',
+      aiClassificationEnabled: false,
+    });
+    expect(calls[1].init?.method).toBe('PUT');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+      timezone: 'Europe/Berlin',
+      aiClassificationEnabled: false,
+    });
+  });
+
   it('manages investment plans', async () => {
     const { client, calls } = makeClient(() => json({ id: 'p1', status: 'PAUSED' }));
     await client.pauseInvestPlan('p1', 'alice');

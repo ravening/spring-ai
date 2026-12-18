@@ -43,6 +43,7 @@ Set the backend URL either:
 | Voice output | on-device TTS (`expo-speech`) + optional server MP3 `/api/runs/{id}/audio` |
 | Offline cache | recent conversations cached with AsyncStorage |
 | Notifications | local notification when a run completes + remote push via backend `/api/notifications/register` |
+| Spending insights | weekly/monthly/yearly filters, category totals, hypothetical projections, and proactive settings via `/api/proactive/*` |
 | Privacy | biometric app lock (`expo-local-authentication`) |
 | Deep links | `bankagent:///conversations/<id>` |
 | Accessibility | labels/roles on interactive elements, no fixed font scaling cap |
@@ -100,6 +101,17 @@ physical device (Expo Go cannot receive remote push on SDK 58), and enable
 `BANK_PUSH_ENABLED=true`. Until then, polling alone delivers the full inbox. Scheduled
 jobs and transfers are created from chat (`schedule_job`, `transfer_money`) or via the
 REST endpoints in `tasks/bank-agent-notifications-plan.md`.
+
+## Proactive spending insights
+
+The Insights screen loads stored results from `GET /api/proactive/insights` and supports
+weekly, monthly, and yearly views. Weekly and yearly messages can include multi-currency
+category totals and hypothetical investment projections; these are illustrations based on
+demo data, not financial advice. Settings syncs the user's timezone, AI-classification
+consent, and weekly/monthly/yearly notification preferences with
+`GET`/`PUT /api/proactive/settings` and `/api/proactive/preferences`. Unknown merchants
+remain visible as `UNKNOWN` when deterministic rules and consented AI classification cannot
+identify them.
 
 ## Security note
 

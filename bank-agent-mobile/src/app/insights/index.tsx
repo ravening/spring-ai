@@ -4,10 +4,13 @@ import { useFocusEffect } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api } from '@/lib/api';
 import { MarkdownView } from '@/components/MarkdownView';
-import type { ProactiveInsight } from '@/lib/types';
+import { formatAmounts, formatMoney, formatPercent, parseInsightDetail } from '@/lib/insightDetails';
+import type { ProactiveInsight, ProactiveInsightDetail, SpendingProjection } from '@/lib/types';
 
 const TYPE_META: Record<string, { icon: string; label: string }> = {
   SPENDING: { icon: '💸', label: 'Spending' },
+  WEEKLY_SPENDING: { icon: '🌱', label: 'Weekly digest' },
+  YEARLY_SPENDING: { icon: '📆', label: 'Yearly summary' },
   UPCOMING: { icon: '🗓️', label: 'Upcoming payments' },
   PORTFOLIO: { icon: '📈', label: 'Investments' },
   MONTHLY: { icon: '🧾', label: 'Monthly insight' },
@@ -21,10 +24,45 @@ function timeLabel(epochMs: number): string {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-/**
- * Stored proactive-agent insights. Always available — even when the user muted
- * proactive notifications, the analysis still ran and is listed here.
- */
+function ProjectionRow({ projection }: { projection: SpendingProjection }) {
+  if (!projection.available) {
+    return <Text style={styles.projectionUnavailable}>{projection.currency}: {projection.reason ?? 'Projection unavailable'}</Text>;
+  }
+  return (
+    <View style={styles.projectionRow}>
+      <Text style={styles.projectionTitle}>{projection.symbol} · {projection.currency}</Text>
+      <Text style={styles.projectionText}>Relevant spending: {formatMoney(projection.invested, projection.currency)}</Text>
+      <Text style={styles.projectionText}>
+        January 1 lump sum: {formatMoney(projection.beginningOfYearValue, projection.currency)}{' '}
+        ({formatMoney(projection.beginningOfYearGain, projection.currency)}, {formatPercent(projection.beginningOfYearReturnPct)})
+      </Text>
+      <Text style={styles.projectionText}>
+        Each purchase date: {formatMoney(projection.transactionDateValue, projection.currency)}{' '}
+        ({formatMoney(projection.transactionDateGain, projection.currency)}, {formatPercent(projection.transactionDateReturnPct)})
+      </Text>
+    </View>
+  );
+}
+
+function InsightDetails({ detail }: { detail: ProactiveInsightDetail }) {
+  const projections = detail.projections ?? [];
+  if (!projections.length && !detail.unknownCount) return null;
+  return (
+    <View style={styles.detailBox}>
+      {!!detail.unknownCount && (
+        <Text style={styles.unknownText}>
+          {detail.unknownCount} unclassified transactions ({formatAmounts(detail.unknownByCurrency)}) are excluded from category comparisons.
+        </Text>
+      )}
+      {!!projections.length && <Text style={styles.detailTitle}>Hypothetical scenarios</Text>}
+      {projections.map((projection, index) => (
+        <ProjectionRow key={`${projection.symbol}-${projection.currency}-${index}`} projection={projection} />
+      ))}
+      {!!detail.disclaimer && <Text style={styles.disclaimer}>{detail.disclaimer}</Text>}
+    </View>
+  );
+}
+
 export default function InsightsScreen() {
   const { userId, settings, showToast } = useApp();
   const [items, setItems] = useState<ProactiveInsight[]>([]);
@@ -43,7 +81,7 @@ export default function InsightsScreen() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const types = useMemo(() => {
-    const present = new Set(items.map((i) => i.type));
+    const present = new Set(items.map((item) => item.type));
     return [...present].sort();
   }, [items]);
 
@@ -55,7 +93,7 @@ export default function InsightsScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.filterRow}
         contentContainerStyle={styles.filterRowContent}
-        keyExtractor={(t) => t}
+        keyExtractor={(type) => type}
         ListHeaderComponent={
           <TouchableOpacity
             style={[styles.chip, filter === null && styles.chipActive]}
@@ -82,6 +120,7 @@ export default function InsightsScreen() {
         contentContainerStyle={styles.list}
         renderItem={({ item }) => {
           const meta = TYPE_META[item.type] ?? { icon: '🔔', label: item.type };
+          const detail = parseInsightDetail(item.detail);
           return (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
@@ -89,6 +128,7 @@ export default function InsightsScreen() {
                 <Text style={styles.cardTime}>{timeLabel(item.createdAt)}</Text>
               </View>
               <MarkdownView content={item.body} />
+              <InsightDetails detail={detail} />
             </View>
           );
         }}
@@ -117,5 +157,13 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   cardTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: '#10251B', paddingRight: 8 },
   cardTime: { fontSize: 11, color: '#8A9C92' },
+  detailBox: { marginTop: 12, padding: 10, borderRadius: 8, backgroundColor: '#F0F7F3', gap: 6 },
+  detailTitle: { fontSize: 13, fontWeight: '700', color: '#0B6E4F' },
+  projectionRow: { gap: 3, paddingVertical: 4 },
+  projectionTitle: { fontSize: 13, fontWeight: '700', color: '#10251B' },
+  projectionText: { fontSize: 12, color: '#40564B' },
+  projectionUnavailable: { fontSize: 12, color: '#60756A' },
+  unknownText: { fontSize: 12, color: '#60756A' },
+  disclaimer: { fontSize: 11, lineHeight: 16, color: '#60756A', marginTop: 4 },
   empty: { textAlign: 'center', color: '#60756A', marginTop: 48, paddingHorizontal: 24 },
 });

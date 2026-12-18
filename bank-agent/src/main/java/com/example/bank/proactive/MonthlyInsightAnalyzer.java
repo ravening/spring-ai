@@ -2,27 +2,27 @@ package com.example.bank.proactive;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.example.bank.data.BankData;
 import com.example.bank.data.IncomeSummary;
-import com.example.bank.data.SpendingSummary;
+import com.example.bank.proactive.AnalysisPeriods.Period;
 import org.springframework.stereotype.Component;
 
-/**
- * Monthly insight (1st of the month): income vs. spending and a concrete suggestion —
- * start/raise a monthly SIP, or plan a one-time lumpsum at year end.
- */
 @Component
-public class MonthlyInsightAnalyzer implements Analyzer {
+public class MonthlyInsightAnalyzer implements Analyzer, CalendarScheduled {
 
     private final BankData bankData;
+    private final SpendingAnalysisService spendingAnalysis;
+    private final AnalysisPeriods periods;
 
-    public MonthlyInsightAnalyzer(BankData bankData) {
+    public MonthlyInsightAnalyzer(BankData bankData, SpendingAnalysisService spendingAnalysis,
+            AnalysisPeriods periods) {
         this.bankData = bankData;
+        this.spendingAnalysis = spendingAnalysis;
+        this.periods = periods;
     }
 
     @Override
@@ -36,44 +36,66 @@ public class MonthlyInsightAnalyzer implements Analyzer {
     }
 
     @Override
+    public AnalysisCadence cadence() {
+        return AnalysisCadence.MONTHLY;
+    }
+
+    @Override
     public Insight analyze(String userId) {
-        YearMonth month = YearMonth.now().minusMonths(1);
+        Period period = periods.previous(userId, cadence());
+        YearMonth month = YearMonth.from(period.start());
         IncomeSummary income = bankData.incomeSummary(userId, month, null);
-        SpendingSummary spending = bankData.spendingSummary(userId, month, null);
-        BigDecimal surplus = income.total().subtract(spending.total()).setScale(2, RoundingMode.HALF_UP);
+        SpendingAnalysis spending = spendingAnalysis.analyze(userId, period.start(), period.end());
+        BigDecimal spent = spending.totalForCurrency(income.currency());
+        BigDecimal surplus = income.total().subtract(spent).setScale(2, RoundingMode.HALF_UP);
         boolean yearEnd = month.getMonthValue() >= 10;
 
         StringBuilder body = new StringBuilder();
         body.append("**Monthly money insight for ").append(month).append("**\n\n");
         body.append("- Income: **").append(income.total().toPlainString()).append(' ').append(income.currency())
                 .append("** (").append(income.transactionCount()).append(" payments)\n");
-        body.append("- Spending: **").append(spending.total().toPlainString()).append(' ').append(spending.currency())
-                .append("** (").append(spending.transactionCount()).append(" transactions)\n");
-        body.append("- Surplus: **").append(surplus.toPlainString()).append(' ').append(income.currency())
-                .append("**\n\n");
+        body.append("- Spending: **").append(SpendingInsightSupport.money(spent)).append(' ')
+                .append(income.currency()).append("** across ")
+                .append(spending.transactionCountForCurrency(income.currency())).append(" transactions\n");
+        body.append("- Surplus in income currency: **").append(surplus.toPlainString()).append(' ')
+                .append(income.currency()).append("**\n");
+        SpendingInsightSupport.appendGroup(body, "Fast food and junk food", spending.group(SpendingGroup.JUNK_FOOD));
+        SpendingInsightSupport.appendGroup(body, "Groceries", spending.group(SpendingGroup.GROCERIES));
+        SpendingInsightSupport.appendGroup(body, "Health", spending.group(SpendingGroup.HEALTH));
+        SpendingInsightSupport.appendGroup(body, "Restaurants", spending.group(SpendingGroup.RESTAURANTS));
+        SpendingInsightSupport.appendGroup(body, "Hotels", spending.group(SpendingGroup.HOTELS));
+        SpendingInsightSupport.appendUnknown(body, spending);
+
+        Map<String, BigDecimal> otherCurrencies = new LinkedHashMap<>(spending.totalByCurrency());
+        otherCurrencies.remove(income.currency());
+        if (!otherCurrencies.isEmpty()) {
+            body.append("- Other currency totals: ")
+                    .append(SpendingInsightSupport.amounts(otherCurrencies)).append("\n");
+        }
         if (surplus.signum() > 0) {
-            BigDecimal suggestedSip = surplus.divide(BigDecimal.valueOf(2), 0, RoundingMode.HALF_UP)
-                    .max(BigDecimal.valueOf(50));
-            body.append("You saved **").append(surplus.toPlainString()).append(' ').append(income.currency())
-                    .append("** last month. Suggestion: put about **").append(suggestedSip.toPlainString())
-                    .append(" ").append(income.currency()).append("** into a monthly SIP (e.g. a diversified ETF) ")
-                    .append("and keep the rest as buffer.\n");
+            BigDecimal suggestedSip = surplus.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+            body.append("\nYou saved **").append(surplus.toPlainString()).append(' ').append(income.currency())
+                    .append("** last month. As an educational example, consider putting about **")
+                    .append(suggestedSip.toPlainString()).append(' ').append(income.currency())
+                    .append("** into a monthly plan and keeping the rest as a buffer.\n");
             if (yearEnd) {
-                body.append("\nIt is also a good time for a one-time lumpsum from your savings into the ")
-                        .append("same or another instrument before the year ends.\n");
+                body.append("\nYear-end is also a useful time to review whether a one-time contribution ")
+                        .append("fits your emergency fund and long-term goals.\n");
             }
         } else {
-            body.append("Last month spending met or exceeded income — no room for a SIP right now. ")
-                    .append("Focus on the top spending category first; the daily spending check will flag it.\n");
+            body.append("\nSpending met or exceeded income in the income currency. Review the category totals ")
+                    .append("and choose one small, realistic change rather than aiming for perfection.\n");
         }
 
-        Map<String, Object> detail = new LinkedHashMap<>();
+        Map<String, Object> detail = new LinkedHashMap<>(SpendingInsightSupport.detail(spending));
         detail.put("month", month.toString());
+        detail.put("start", period.start().toString());
+        detail.put("end", period.end().toString());
         detail.put("income", income.total().toPlainString());
-        detail.put("spending", spending.total().toPlainString());
+        detail.put("spending", spent.toPlainString());
         detail.put("surplus", surplus.toPlainString());
         detail.put("currency", income.currency());
         return new Insight(type(), category(), "Monthly insight " + month + ": surplus " + surplus.toPlainString()
-                + " " + income.currency(), body.toString(), detail, month.toString());
+                + " " + income.currency(), body.toString(), detail, period.key());
     }
 }

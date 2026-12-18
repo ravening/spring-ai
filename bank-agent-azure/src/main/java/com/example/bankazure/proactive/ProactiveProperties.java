@@ -35,7 +35,11 @@ public class ProactiveProperties {
             @Value("${bank.proactive.analyses.market.enabled:true}") boolean marketEnabled,
             @Value("${bank.proactive.analyses.market.interval-minutes:10080}") int marketInterval,
             @Value("${bank.proactive.analyses.kids.enabled:true}") boolean kidsEnabled,
-            @Value("${bank.proactive.analyses.kids.interval-minutes:10080}") int kidsInterval) {
+            @Value("${bank.proactive.analyses.kids.interval-minutes:10080}") int kidsInterval,
+            @Value("${bank.proactive.analyses.weekly-spending.enabled:true}") boolean weeklySpendingEnabled,
+            @Value("${bank.proactive.analyses.weekly-spending.interval-minutes:10080}") int weeklySpendingInterval,
+            @Value("${bank.proactive.analyses.yearly-spending.enabled:true}") boolean yearlySpendingEnabled,
+            @Value("${bank.proactive.analyses.yearly-spending.interval-minutes:525600}") int yearlySpendingInterval) {
         this.enabled = enabled;
         this.pollInterval = pollInterval == null || pollInterval.isNegative() || pollInterval.isZero()
                 ? Duration.ofSeconds(60) : pollInterval;
@@ -45,7 +49,9 @@ public class ProactiveProperties {
                 "PORTFOLIO", new AnalysisConfig(portfolioEnabled, portfolioInterval, "DAY"),
                 "MONTHLY", new AnalysisConfig(monthlyEnabled, monthlyInterval, "MONTH"),
                 "MARKET", new AnalysisConfig(marketEnabled, marketInterval, "WEEK"),
-                "KIDS", new AnalysisConfig(kidsEnabled, kidsInterval, "WEEK"));
+                "KIDS", new AnalysisConfig(kidsEnabled, kidsInterval, "WEEK"),
+                "WEEKLY_SPENDING", new AnalysisConfig(weeklySpendingEnabled, weeklySpendingInterval, "WEEK"),
+                "YEARLY_SPENDING", new AnalysisConfig(yearlySpendingEnabled, yearlySpendingInterval, "YEAR"));
     }
 
     public boolean enabled() {

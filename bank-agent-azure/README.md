@@ -56,7 +56,23 @@ notifications per category can be muted in Settings or via `PUT /api/proactive/p
 
 Analyses: daily spending check, daily upcoming-payments/balance projection, daily
 investment report, monthly income-vs-spending insight (SIP vs. lumpsum suggestions),
-weekly market sector overview, weekly kids compounding plan.
+weekly market sector overview, weekly kids compounding plan, a combined weekly spending
+digest, a calendar-month category summary, and a previous-calendar-year spending and
+investment comparison.
+
+Spending insights use the server-side `TransactionSource` boundary. `BankData` is the
+demo adapter and covers the previous calendar year plus current year-to-date; a production
+adapter can supply real card transactions without changing the analyzers. Deterministic
+merchant/category rules run first, and unresolved merchants can use structured Spring AI
+classification only when the user enables AI classification in Settings. AI results are
+cached by a hashed merchant/description fingerprint; low-confidence or failed results stay
+`UNKNOWN`. Users control their timezone, AI consent, and weekly/monthly/yearly notification
+preferences through `GET`/`PUT /api/proactive/settings` and `/api/proactive/preferences`.
+Weekly digests cover the previous Monday–Sunday, monthly insights the previous calendar
+month, and yearly insights the previous calendar year, all at 09:00 in the user's timezone.
+Amounts remain separated by currency. Annual VWCE comparisons are hypothetical illustrations
+using demo prices, with January 1 lump-sum and purchase-date investment scenarios; they
+exclude fees, taxes, dividends, and currency conversion and are not financial advice.
 
 Automated investments (SIPs): ask the agent *"invest 200 every month in VWCE"* or use the
 *Invest* tab. Plans are recurring `invest` jobs (`InvestmentJobExecutor`) that move real
@@ -141,6 +157,9 @@ mvn -q -DskipTests package && docker build -t <acr>.azurecr.io/bank-agent-azure:
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Enables the Azure Monitor OTel distro → Application Insights |
 | `BANK_MCP_URL` | Internal FQDN of the MCP container app |
 | `BANK_PORT` / `BANK_MCP_PORT` | `8195` / `8196` |
+| `BANK_PROACTIVE_ENABLED`, `BANK_PROACTIVE_TIMEZONE` | `true`, `UTC`; per-user settings override the default timezone |
+| `BANK_PROACTIVE_AI_CLASSIFICATION_ENABLED`, `BANK_PROACTIVE_CLASSIFICATION_MIN_CONFIDENCE` | `true`, `0.75`; each user must also grant AI consent |
+| `BANK_PROACTIVE_WEEKLY_MIN_JUNK_COUNT`, `BANK_PROACTIVE_PROJECTION_SYMBOL` | `3`, `VWCE`; demo-only insight configuration |
 
 Local-only toggles (default profile): `BANK_AUTH_ENABLED` (demo tokens),
 `BANK_STORAGE_TYPE=local`, `BANK_RAG_VECTOR_STORE=simple`, `BANK_VOICE_ENABLED=false`,

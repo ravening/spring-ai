@@ -72,4 +72,19 @@ class ProactiveStoreTest {
         store.insertInsight("alice", insight("SPENDING", "2025-01-02"), 5000L);
         assertEquals(5000L, store.latestRunAt("alice", "SPENDING").orElseThrow());
     }
+
+    @Test
+    void latestPeriodAndUserSettingsArePersistent() {
+        store.insertInsight("alice", insight("WEEKLY_SPENDING", "2025-W01"), 1000L);
+        store.insertInsight("alice", insight("WEEKLY_SPENDING", "2025-W02"), 2000L);
+        assertEquals("2025-W02", store.latestPeriod("alice", "WEEKLY_SPENDING").orElseThrow());
+
+        assertTrue(store.userSettings("alice").isEmpty());
+        store.saveUserSettings("alice", new ProactiveStore.UserSettingsRow("Europe/Berlin", false));
+        ProactiveStore.UserSettingsRow settings = store.userSettings("alice").orElseThrow();
+        assertEquals("Europe/Berlin", settings.timezone());
+        assertFalse(settings.aiClassificationEnabled());
+        assertTrue(store.preferences("alice").containsKey("weekly"));
+        assertTrue(store.preferences("alice").containsKey("yearly"));
+    }
 }

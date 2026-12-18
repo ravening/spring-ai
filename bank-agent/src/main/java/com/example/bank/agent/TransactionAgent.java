@@ -21,6 +21,8 @@ public class TransactionAgent extends DomainAgent {
                 - Resolve relative dates ("this month", "last month", "last 10") with the
                   current_time tool before calling a banking tool; pass months as yyyy-MM.
                 - For "my last N transactions", call list_transactions with limit=N.
+                - Use latest_insights for stored weekly digests, monthly insights, and yearly
+                  spending summaries instead of recalculating or inventing category totals.
                 - Report exact figures including the currency, and keep the order newest
                   first when listing transactions.
                 - Return compact Markdown bullet points. Do not write the final polished

@@ -24,22 +24,24 @@ import org.springframework.stereotype.Component;
  * cards. Balances are derived from the transactions so they stay consistent.
  */
 @Component
-public class BankData {
+public class BankData implements TransactionSource {
 
-    private static final Map<String, String[]> MERCHANTS = Map.of(
-            "GROCERIES", new String[] { "Rewe", "Edeka", "Aldi Sued", "Lidl" },
-            "DINING", new String[] { "Cafe Kranzler", "Restaurant Lutter", "Burgermeister", "Vapiano", "Imren Grill" },
-            "TRANSPORT", new String[] { "BVG", "Deutsche Bahn", "Shell", "Aral", "Sixt" },
-            "UTILITIES", new String[] { "Stadtwerke", "Vattenfall", "Telekom", "Vodafone" },
-            "ENTERTAINMENT", new String[] { "Netflix", "Spotify", "CinemaXX", "Steam" },
-            "SHOPPING", new String[] { "Amazon", "Zalando", "IKEA", "MediaMarkt" },
-            "HEALTH", new String[] { "Apotheke am Ring", "Dr. med. Sommer", "Fielmann" },
-            "SUBSCRIPTIONS", new String[] { "Fitness First", "ADAC", "Medium" },
-            "TRANSFER", new String[] { "Internal transfer", "Savings deposit" });
+    private static final Map<String, String[]> MERCHANTS = Map.ofEntries(
+            Map.entry("GROCERIES", new String[] { "Rewe", "Edeka", "Aldi Sued", "Lidl" }),
+            Map.entry("DINING", new String[] { "Cafe Kranzler", "Restaurant Lutter", "Burgermeister", "Pizza Napoli", "Fries and Waffles", "Vapiano", "Imren Grill" }),
+            Map.entry("TRANSPORT", new String[] { "BVG", "Deutsche Bahn", "Shell", "Aral", "Sixt" }),
+            Map.entry("UTILITIES", new String[] { "Stadtwerke", "Vattenfall", "Telekom", "Vodafone" }),
+            Map.entry("ENTERTAINMENT", new String[] { "Netflix", "Spotify", "CinemaXX", "Steam" }),
+            Map.entry("SHOPPING", new String[] { "Amazon", "Zalando", "IKEA", "MediaMarkt" }),
+            Map.entry("HEALTH", new String[] { "Apotheke am Ring", "Dr. med. Sommer", "Fielmann" }),
+            Map.entry("SUBSCRIPTIONS", new String[] { "Fitness First", "ADAC", "Medium" }),
+            Map.entry("HOTELS", new String[] { "Hotel Adlon", "Motel One", "Airbnb" }),
+            Map.entry("UNKNOWN", new String[] { "Rosario", "Merchant 1042" }),
+            Map.entry("TRANSFER", new String[] { "Internal transfer", "Savings deposit" }));
 
     private static final String[] SPEND_CATEGORIES = {
             "GROCERIES", "GROCERIES", "DINING", "DINING", "TRANSPORT", "UTILITIES",
-            "ENTERTAINMENT", "SHOPPING", "SHOPPING", "HEALTH", "SUBSCRIPTIONS", "TRANSFER" };
+            "ENTERTAINMENT", "SHOPPING", "SHOPPING", "HEALTH", "SUBSCRIPTIONS", "HOTELS", "UNKNOWN" };
 
     private final UserDirectory users;
     private final Map<String, List<BankAccount>> accounts = new ConcurrentHashMap<>();
@@ -84,6 +86,19 @@ public class BankData {
                 .toList();
     }
 
+    @Override
+    public List<BankTransaction> transactionsBetween(String userId, LocalDate from, LocalDate to) {
+        requireKnownUser(userId);
+        if (from == null || to == null || to.isBefore(from)) {
+            throw new IllegalArgumentException("A valid inclusive date range is required");
+        }
+        return transactions.getOrDefault(userId, List.of()).stream()
+                .filter(txn -> !txn.date().isBefore(from) && !txn.date().isAfter(to))
+                .sorted(Comparator.comparing(BankTransaction::date)
+                        .thenComparing(BankTransaction::transactionId))
+                .toList();
+    }
+
     public List<BankTransaction> search(String userId, String keyword, int limit) {
         requireKnownUser(userId);
         String needle = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
@@ -91,7 +106,7 @@ public class BankData {
             return List.of();
         }
         int max = limit <= 0 ? 10 : Math.min(limit, 50);
-        return transactions(userId).stream()
+        return transactions.getOrDefault(userId, List.of()).stream()
                 .filter(txn -> (txn.merchant() + " " + txn.description() + " " + txn.category() + " "
                         + txn.accountId()).toLowerCase(Locale.ROOT).contains(needle))
                 .limit(max)
@@ -222,10 +237,10 @@ public class BankData {
         };
         String employer = userId.equals("carol") ? "Client invoices" : "Employer GmbH";
 
-        // Income: salary/invoices on the 1st of the current and previous two months.
-        for (int m = 0; m < 3; m++) {
-            LocalDate day = today.withDayOfMonth(1).minusMonths(m);
-            txns.add(txn(seq, checkingId, day, salary, currency, employer, "INCOME",
+        YearMonth firstMonth = YearMonth.of(today.getYear() - 1, 1);
+        YearMonth thisMonth = YearMonth.from(today);
+        for (YearMonth month = firstMonth; !month.isAfter(thisMonth); month = month.plusMonths(1)) {
+            txns.add(txn(seq, checkingId, month.atDay(1), salary, currency, employer, "INCOME",
                     userId.equals("carol") ? "Monthly client invoice" : "Monthly salary"));
         }
         if (userId.equals("carol")) {
@@ -233,18 +248,31 @@ public class BankData {
                     "Side project payout", "INCOME", "Freelance payout"));
         }
 
-        // Spending: a few transactions in the current month plus random ones over 90 days.
-        for (int i = 0; i < 4; i++) {
-            int back = 1 + rnd.nextInt(Math.max(1, today.getDayOfMonth() - 1));
-            addSpending(txns, seq, rnd, checkingId, today.minusDays(back), currency);
-        }
-        for (int i = 0; i < 55; i++) {
-            addSpending(txns, seq, rnd, rnd.nextBoolean() ? checkingId : secondId, today.minusDays(rnd.nextInt(90)), currency);
-        }
-        // A savings transfer each month.
-        for (int m = 0; m < 3; m++) {
-            txns.add(txn(seq, secondId, today.withDayOfMonth(1).minusMonths(m).plusDays(2),
-                    bd(-200), currency, "Internal transfer", "TRANSFER", "Monthly savings deposit"));
+        for (YearMonth month = firstMonth; !month.isAfter(thisMonth); month = month.plusMonths(1)) {
+            int maxDay = month.equals(thisMonth) ? today.getDayOfMonth() : month.lengthOfMonth();
+            for (int i = 0; i < 14 + rnd.nextInt(6); i++) {
+                LocalDate date = month.atDay(1 + rnd.nextInt(maxDay));
+                addSpending(txns, seq, rnd, rnd.nextBoolean() ? checkingId : secondId, date, currency);
+            }
+            addSpending(txns, seq, rnd, checkingId, month.atDay(Math.min(2, maxDay)),
+                    currency, "GROCERIES", "Rewe");
+            addSpending(txns, seq, rnd, checkingId, month.atDay(Math.min(3, maxDay)),
+                    currency, "DINING", "Pizza Napoli");
+            addSpending(txns, seq, rnd, checkingId, month.atDay(Math.min(4, maxDay)),
+                    currency, "HEALTH", "Apotheke am Ring");
+            if (month.getMonthValue() % 3 == 0) {
+                addSpending(txns, seq, rnd, checkingId, month.atDay(Math.min(5, maxDay)),
+                        currency, "UNKNOWN", "Rosario");
+            }
+            if (month.getMonthValue() % 4 == 0) {
+                addSpending(txns, seq, rnd, checkingId, month.atDay(Math.min(6, maxDay)),
+                        currency, "HOTELS", "Motel One");
+            }
+            LocalDate savingsDate = month.atDay(2);
+            if (!savingsDate.isAfter(today)) {
+                txns.add(txn(seq, secondId, savingsDate, bd(-200), currency,
+                        "Internal transfer", "TRANSFER", "Monthly savings deposit"));
+            }
         }
 
         txns.sort(Comparator.comparing(BankTransaction::date).reversed()
@@ -322,6 +350,11 @@ public class BankData {
         String category = SPEND_CATEGORIES[rnd.nextInt(SPEND_CATEGORIES.length)];
         String[] merchants = MERCHANTS.get(category);
         String merchant = merchants[rnd.nextInt(merchants.length)];
+        addSpending(txns, seq, rnd, accountId, date, currency, category, merchant);
+    }
+
+    private void addSpending(List<BankTransaction> txns, int[] seq, Random rnd, String accountId,
+            LocalDate date, String currency, String category, String merchant) {
         BigDecimal amount = bd(-(8 + rnd.nextInt(180)) - rnd.nextInt(100) / 100.0);
         txns.add(txn(seq, accountId, date, amount, currency, merchant, category,
                 category.toLowerCase(Locale.ROOT) + " at " + merchant));

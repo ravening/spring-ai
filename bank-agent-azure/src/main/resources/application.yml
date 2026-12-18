@@ -102,6 +102,17 @@ bank:
   proactive:
     enabled: ${BANK_PROACTIVE_ENABLED:true}
     poll-interval: ${BANK_PROACTIVE_POLL_INTERVAL:60s}
+    timezone: ${BANK_PROACTIVE_TIMEZONE:UTC}
+    classification:
+      ai-enabled: ${BANK_PROACTIVE_AI_CLASSIFICATION_ENABLED:true}
+      default-user-enabled: ${BANK_PROACTIVE_AI_CLASSIFICATION_DEFAULT_USER:true}
+      minimum-confidence: ${BANK_PROACTIVE_CLASSIFICATION_MIN_CONFIDENCE:0.75}
+      max-batch-size: ${BANK_PROACTIVE_CLASSIFICATION_BATCH_SIZE:25}
+    weekly:
+      minimum-junk-count: ${BANK_PROACTIVE_WEEKLY_MIN_JUNK_COUNT:3}
+      minimum-junk-share-pct: ${BANK_PROACTIVE_WEEKLY_MIN_JUNK_SHARE:20}
+    yearly:
+      projection-symbol: ${BANK_PROACTIVE_PROJECTION_SYMBOL:VWCE}
     analyses:
       spending:
         enabled: ${BANK_PROACTIVE_SPENDING_ENABLED:true}
@@ -121,6 +132,12 @@ bank:
       kids:
         enabled: ${BANK_PROACTIVE_KIDS_ENABLED:true}
         interval-minutes: ${BANK_PROACTIVE_KIDS_INTERVAL:10080}
+      weekly-spending:
+        enabled: ${BANK_PROACTIVE_WEEKLY_SPENDING_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_WEEKLY_SPENDING_INTERVAL:10080}
+      yearly-spending:
+        enabled: ${BANK_PROACTIVE_YEARLY_SPENDING_ENABLED:true}
+        interval-minutes: ${BANK_PROACTIVE_YEARLY_SPENDING_INTERVAL:525600}
   # Automated investments: per-order cap for 'invest' jobs (SIPs).
   invest:
     max-order-amount: ${BANK_INVEST_MAX_ORDER_AMOUNT:10000}

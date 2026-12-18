@@ -29,15 +29,17 @@ public class ProactiveScheduler {
     private final ProactiveStore store;
     private final UserDirectory users;
     private final List<Analyzer> analyzers;
+    private final AnalysisPeriods periods;
     private final AtomicBoolean ticking = new AtomicBoolean(false);
 
     public ProactiveScheduler(ProactiveProperties properties, ProactiveAgent agent, ProactiveStore store,
-            UserDirectory users, List<Analyzer> analyzers) {
+            UserDirectory users, List<Analyzer> analyzers, AnalysisPeriods periods) {
         this.properties = properties;
         this.agent = agent;
         this.store = store;
         this.users = users;
         this.analyzers = analyzers;
+        this.periods = periods;
     }
 
     @PostConstruct
@@ -60,10 +62,17 @@ public class ProactiveScheduler {
                     if (config == null || !config.enabled()) {
                         continue;
                     }
-                    long intervalMs = config.intervalMinutes() * 60_000L;
-                    long lastRun = store.latestRunAt(user.id(), analyzer.type()).orElse(0L);
-                    if (lastRun > 0 && now - lastRun < intervalMs) {
-                        continue;
+                    if (analyzer instanceof CalendarScheduled calendar) {
+                        String lastPeriod = store.latestPeriod(user.id(), analyzer.type()).orElse(null);
+                        if (!periods.isDue(user.id(), calendar.cadence(), lastPeriod)) {
+                            continue;
+                        }
+                    } else {
+                        long intervalMs = config.intervalMinutes() * 60_000L;
+                        long lastRun = store.latestRunAt(user.id(), analyzer.type()).orElse(0L);
+                        if (lastRun > 0 && now - lastRun < intervalMs) {
+                            continue;
+                        }
                     }
                     long id = agent.run(user.id(), analyzer);
                     if (id != Long.MIN_VALUE) {
