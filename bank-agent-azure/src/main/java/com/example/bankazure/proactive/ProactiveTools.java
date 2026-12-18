@@ -22,10 +22,11 @@ public class ProactiveTools {
 
     @Tool(name = "latest_insights", description = """
             Return the customer's most recent stored proactive insights (spending check,
-            upcoming payments, portfolio report, monthly insight, market overview, kids plan).
+            upcoming payments, portfolio report, monthly insight, weekly spending digest,
+            yearly spending and opportunity summary, market overview, kids plan).
             Use this when the customer asks what the proactive agent found. type filters one
-            kind (SPENDING, UPCOMING, PORTFOLIO, MONTHLY, MARKET, KIDS). userId is injected
-            automatically.""")
+            kind (SPENDING, UPCOMING, PORTFOLIO, MONTHLY, WEEKLY_SPENDING, YEARLY_SPENDING,
+            MARKET, KIDS). userId is injected automatically.""")
     public String latestInsights(
             @ToolParam(description = "Optional insight type filter", required = false) String type,
             @ToolParam(description = "Max number of insights (default 5)", required = false) Integer limit,

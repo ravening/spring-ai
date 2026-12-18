@@ -3,6 +3,7 @@ package com.example.bankazure.invest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +82,14 @@ public class InstrumentCatalog {
         double drift = 0.0004 + rnd.nextDouble() * 0.0006; // slight upward long-term drift
         double factor = Math.pow(1.0 + drift + instrument.dayChangePct() / 100.0 / 365.0, -daysAgo);
         return instrument.price().multiply(BigDecimal.valueOf(factor)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal priceOn(String symbol, LocalDate date, LocalDate asOf) {
+        long daysAgo = ChronoUnit.DAYS.between(date, asOf);
+        if (daysAgo < 0 || daysAgo > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Historical price date must not be after the as-of date");
+        }
+        return historicalPrice(symbol, (int) daysAgo);
     }
 
     /** Daily percentage change series for the last {@code days} days (oldest first). */

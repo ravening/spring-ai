@@ -243,6 +243,48 @@ export interface ProactiveInsight {
 /** Per-category proactive notification preferences (category -> enabled). */
 export type NotificationPreferences = Record<string, boolean>;
 
+export interface ProactiveSettings {
+  timezone: string;
+  aiClassificationEnabled: boolean;
+}
+
+export interface SpendingMoneyTotal {
+  count: number;
+  amountsByCurrency: Record<string, number>;
+}
+
+export interface SpendingProjection {
+  available: boolean;
+  reason: string | null;
+  symbol: string;
+  currency: string;
+  invested?: number;
+  startPrice?: number;
+  endPrice?: number;
+  beginningOfYearValue?: number;
+  beginningOfYearGain?: number;
+  beginningOfYearReturnPct?: number;
+  transactionDateValue?: number;
+  transactionDateGain?: number;
+  transactionDateReturnPct?: number;
+}
+
+export interface ProactiveInsightDetail {
+  transactionCount?: number;
+  totalByCurrency?: Record<string, number>;
+  unknownCount?: number;
+  unknownByCurrency?: Record<string, number>;
+  groups?: Record<string, SpendingMoneyTotal>;
+  categories?: Record<string, SpendingMoneyTotal>;
+  projections?: SpendingProjection[];
+  disclaimer?: string;
+  start?: string;
+  end?: string;
+  year?: string;
+  month?: string;
+  [key: string]: unknown;
+}
+
 export interface Instrument {
   symbol: string;
   name: string;

@@ -1,6 +1,7 @@
 package com.example.bank.data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -62,6 +63,15 @@ class BankDataTest {
     }
 
     @Test
+    void fullYearQueryIsNotTruncated() {
+        int year = LocalDate.now().getYear() - 1;
+        List<BankTransaction> transactions = data.transactionsBetween("alice",
+                LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+        assertTrue(transactions.size() > 100);
+        assertTrue(transactions.stream().allMatch(txn -> txn.date().getYear() == year));
+    }
+
+    @Test
     void searchFindsSalaryAndFiltersByCategory() {
         List<BankTransaction> salary = data.search("alice", "salary", 10);
         assertFalse(salary.isEmpty());
@@ -69,6 +79,16 @@ class BankDataTest {
 
         List<BankTransaction> groceries = data.transactions("alice", null, null, null, "GROCERIES", 100);
         assertTrue(groceries.stream().allMatch(t -> t.category().equals("GROCERIES")));
+    }
+
+    @Test
+    void searchCoversFullHistoryRatherThanLatestPage() {
+        LocalDate from = LocalDate.of(LocalDate.now().getYear() - 1, 1, 1);
+        long expected = data.transactionsBetween("alice", from, LocalDate.now()).stream()
+                .filter(txn -> txn.description().toLowerCase().contains("monthly salary"))
+                .count();
+        assertTrue(expected > 10);
+        assertEquals(expected, data.search("alice", "monthly salary", 50).size());
     }
 
     @Test

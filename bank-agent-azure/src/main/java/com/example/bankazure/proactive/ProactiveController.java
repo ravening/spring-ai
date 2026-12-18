@@ -24,11 +24,14 @@ public class ProactiveController {
 
     private final ProactiveStore store;
     private final NotificationPreferenceService preferences;
+    private final ProactiveUserSettingsService settings;
     private final UserDirectory users;
 
-    public ProactiveController(ProactiveStore store, NotificationPreferenceService preferences, UserDirectory users) {
+    public ProactiveController(ProactiveStore store, NotificationPreferenceService preferences,
+            ProactiveUserSettingsService settings, UserDirectory users) {
         this.store = store;
         this.preferences = preferences;
+        this.settings = settings;
         this.users = users;
     }
 
@@ -51,5 +54,18 @@ public class ProactiveController {
         String user = AuthSupport.currentUserId(http, userId);
         preferences.update(user, changes);
         return preferences.preferences(user);
+    }
+
+    @GetMapping("/settings")
+    public ProactiveUserSettingsService.Settings settings(HttpServletRequest http,
+            @RequestParam(required = false) String userId) {
+        return settings.settings(AuthSupport.currentUserId(http, userId));
+    }
+
+    @PutMapping("/settings")
+    public ProactiveUserSettingsService.Settings putSettings(HttpServletRequest http,
+            @RequestParam(required = false) String userId,
+            @RequestBody ProactiveUserSettingsService.Settings settings) {
+        return this.settings.update(AuthSupport.currentUserId(http, userId), settings);
     }
 }

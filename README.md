@@ -79,7 +79,9 @@ The `bank-agent/` project is a multi-agent banking assistant: customers chat wit
 team of agents (router → domain agents → writer → critic), all bank data comes from a
 separate MCP server (`list_accounts`, `get_account_balance`, `list_transactions`,
 `spending_summary`, `income_summary`, …), conversations are remembered per customer,
-and uploaded files are indexed as scoped RAG context.
+and uploaded files are indexed as scoped RAG context. Background proactive analyzers also
+provide stored weekly, monthly, and yearly spending insights, optional AI merchant
+classification, and clearly labeled hypothetical investment comparisons on web and mobile.
 
 ```bash
 cd bank-agent

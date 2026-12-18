@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.url=jdbc:h2:mem:bank-azure-test;DB_CLOSE_DELAY=-1",
         "bank.mcp.enabled=false",
         "bank.jobs.enabled=false",
+        "bank.proactive.enabled=false",
         "bank.voice.enabled=false",
         "bank.rag.vector-store-file=target/test-bank-vector-store-azure.json",
         // No Temporal server in tests: create the client but do not start workers.

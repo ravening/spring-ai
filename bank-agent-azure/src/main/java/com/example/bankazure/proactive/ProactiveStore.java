@@ -26,8 +26,11 @@ public class ProactiveStore {
             String body, String detail, String period, long createdAt) {
     }
 
+    public record UserSettingsRow(String timezone, boolean aiClassificationEnabled) {
+    }
+
     public static final List<String> CATEGORIES = List.of(
-            "spending", "upcoming", "portfolio", "monthly", "market", "kids", "invest");
+            "spending", "upcoming", "portfolio", "monthly", "market", "kids", "invest", "weekly", "yearly");
 
     private final JdbcTemplate jdbc;
 
@@ -59,6 +62,13 @@ public class ProactiveStore {
                     category VARCHAR(32) NOT NULL,
                     enabled BOOLEAN NOT NULL DEFAULT TRUE,
                     PRIMARY KEY (user_id, category)
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS proactive_user_settings (
+                    user_id VARCHAR(64) PRIMARY KEY,
+                    timezone VARCHAR(64) NOT NULL,
+                    ai_classification_enabled BOOLEAN NOT NULL DEFAULT TRUE
                 )
                 """);
     }
@@ -141,6 +151,39 @@ public class ProactiveStore {
                 MERGE INTO user_notification_preferences (user_id, category, enabled)
                 KEY(user_id, category) VALUES (?, ?, ?)
                 """, userId, category, enabled);
+    }
+
+    public Optional<UserSettingsRow> userSettings(String userId) {
+        return jdbc.query("""
+                SELECT timezone, ai_classification_enabled FROM proactive_user_settings WHERE user_id = ?
+                """, (rs, rowNum) -> new UserSettingsRow(rs.getString(1), rs.getBoolean(2)), userId)
+                .stream().findFirst();
+    }
+
+    public void saveUserSettings(String userId, UserSettingsRow settings) {
+        int updated = jdbc.update("""
+                UPDATE proactive_user_settings SET timezone = ?, ai_classification_enabled = ? WHERE user_id = ?
+                """, settings.timezone(), settings.aiClassificationEnabled(), userId);
+        if (updated == 0) {
+            try {
+                jdbc.update("""
+                        INSERT INTO proactive_user_settings (user_id, timezone, ai_classification_enabled)
+                        VALUES (?, ?, ?)
+                        """, userId, settings.timezone(), settings.aiClassificationEnabled());
+            } catch (DuplicateKeyException ex) {
+                jdbc.update("""
+                        UPDATE proactive_user_settings SET timezone = ?, ai_classification_enabled = ?
+                        WHERE user_id = ?
+                        """, settings.timezone(), settings.aiClassificationEnabled(), userId);
+            }
+        }
+    }
+
+    public Optional<String> latestPeriod(String userId, String type) {
+        return jdbc.query("""
+                SELECT period FROM proactive_insights WHERE user_id = ? AND type = ?
+                ORDER BY created_at DESC LIMIT 1
+                """, (rs, rowNum) -> rs.getString(1), userId, type).stream().findFirst();
     }
 
     private InsightRow mapRow(java.sql.ResultSet rs) throws java.sql.SQLException {

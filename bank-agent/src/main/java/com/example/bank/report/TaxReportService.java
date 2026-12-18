@@ -142,7 +142,7 @@ public class TaxReportService {
             BigDecimal income = BigDecimal.ZERO;
             BigDecimal spending = BigDecimal.ZERO;
             Map<String, BigDecimal> byCategory = new LinkedHashMap<>();
-            for (BankTransaction txn : bankData.transactions(userId, null, from, to, null, 100)) {
+            for (BankTransaction txn : bankData.transactionsBetween(userId, from, to)) {
                 if (txn.isIncome()) {
                     income = income.add(txn.amount());
                 } else if (txn.isSpending()) {

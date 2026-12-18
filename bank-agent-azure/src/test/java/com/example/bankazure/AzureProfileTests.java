@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "bank.mcp.enabled=false",
         "bank.mcp.url=http://localhost:8196",
         "bank.jobs.enabled=false",
+        "bank.proactive.enabled=false",
         "bank.voice.enabled=false",
         // No Temporal server in tests: create the client but do not start workers.
         "spring.temporal.start-workers=false"

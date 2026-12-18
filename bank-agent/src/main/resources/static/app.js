@@ -14,7 +14,10 @@ const state = {
     voiceMode: "server",
     sending: false,
     notifications: [],
-    notificationCursor: 0
+    notificationCursor: 0,
+    insights: [],
+    insightPreferences: {},
+    proactiveSettings: { timezone: "UTC", aiClassificationEnabled: true }
 };
 
 const els = {
@@ -49,6 +52,15 @@ const els = {
     notificationsContent: document.getElementById("notifications-content"),
     notificationsClose: document.getElementById("notifications-close"),
     notificationsMarkAll: document.getElementById("notifications-mark-all"),
+    insightsButton: document.getElementById("insights-button"),
+    insightsModal: document.getElementById("insights-modal"),
+    insightsClose: document.getElementById("insights-close"),
+    insightsContent: document.getElementById("insights-content"),
+    insightFilter: document.getElementById("insight-filter"),
+    insightPreferences: document.getElementById("insight-preferences"),
+    insightTimezone: document.getElementById("insight-timezone"),
+    insightAi: document.getElementById("insight-ai"),
+    insightSettingsSave: document.getElementById("insight-settings-save"),
     toast: document.getElementById("toast")
 };
 
@@ -863,6 +875,125 @@ function renderNotifications() {
     }
 }
 
+function parseInsightDetail(detail) {
+    if (!detail) return {};
+    try {
+        const parsed = JSON.parse(detail);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+}
+
+function detailMoney(value, currency) {
+    const number = Number(value);
+    return value === undefined || value === null || !Number.isFinite(number)
+        ? "—" : number.toFixed(2) + " " + currency;
+}
+
+function detailPercent(value) {
+    const number = Number(value);
+    if (value === undefined || value === null || !Number.isFinite(number)) return "—";
+    return (number > 0 ? "+" : "") + number.toFixed(2) + "%";
+}
+
+function renderInsightPreferences() {
+    els.insightPreferences.innerHTML = "";
+    for (const [category, enabled] of Object.entries(state.insightPreferences)) {
+        const label = el("label", "insight-preference");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = enabled;
+        checkbox.addEventListener("change", async () => {
+            try {
+                const updated = await api("/api/proactive/preferences?userId=" + encodeURIComponent(state.userId), {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ [category]: checkbox.checked })
+                });
+                state.insightPreferences = updated;
+            } catch (ex) {
+                checkbox.checked = !checkbox.checked;
+                toast(ex.message, true);
+            }
+        });
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(category.replaceAll("_", " ")));
+        els.insightPreferences.appendChild(label);
+    }
+}
+
+function renderInsights() {
+    els.insightsContent.innerHTML = "";
+    const filter = els.insightFilter.value;
+    const items = state.insights.filter((item) => !filter || item.type === filter);
+    if (!items.length) {
+        els.insightsContent.appendChild(el("p", "hint", "No insights yet for this filter."));
+        return;
+    }
+    for (const item of items) {
+        const card = el("article", "insight-card");
+        const head = el("div", "insight-card-head");
+        head.appendChild(el("strong", "", item.title));
+        head.appendChild(el("span", "hint", new Date(item.createdAt).toLocaleString()));
+        card.appendChild(head);
+        const body = el("div", "insight-body");
+        body.innerHTML = renderMarkdown(item.body);
+        card.appendChild(body);
+
+        const detail = parseInsightDetail(item.detail);
+        if (Array.isArray(detail.projections) && detail.projections.length) {
+            const projections = el("div", "projection-list");
+            projections.appendChild(el("h3", "", "Hypothetical scenarios"));
+            for (const projection of detail.projections) {
+                const row = el("div", "projection-row");
+                if (!projection.available) {
+                    row.appendChild(el("p", "", projection.currency + ": " + (projection.reason || "Projection unavailable")));
+                } else {
+                    row.appendChild(el("strong", "", projection.symbol + " · " + projection.currency));
+                    row.appendChild(el("p", "", "Relevant spending: " + detailMoney(projection.invested, projection.currency)));
+                    row.appendChild(el("p", "", "January 1 lump sum: " + detailMoney(projection.beginningOfYearValue, projection.currency) +
+                        " (" + detailMoney(projection.beginningOfYearGain, projection.currency) + ", " +
+                        detailPercent(projection.beginningOfYearReturnPct) + ")"));
+                    row.appendChild(el("p", "", "Each purchase date: " + detailMoney(projection.transactionDateValue, projection.currency) +
+                        " (" + detailMoney(projection.transactionDateGain, projection.currency) + ", " +
+                        detailPercent(projection.transactionDateReturnPct) + ")"));
+                }
+                projections.appendChild(row);
+            }
+            if (detail.disclaimer) projections.appendChild(el("p", "hint", detail.disclaimer));
+            card.appendChild(projections);
+        }
+        els.insightsContent.appendChild(card);
+    }
+}
+
+async function loadInsights() {
+    if (!state.userId) return;
+    const query = "userId=" + encodeURIComponent(state.userId);
+    const [rows, preferences, settings] = await Promise.all([
+        api("/api/proactive/insights?" + query + "&limit=200"),
+        api("/api/proactive/preferences?" + query),
+        api("/api/proactive/settings?" + query)
+    ]);
+    state.insights = rows;
+    state.insightPreferences = preferences;
+    state.proactiveSettings = settings;
+    els.insightTimezone.value = settings.timezone;
+    els.insightAi.checked = settings.aiClassificationEnabled;
+    renderInsightPreferences();
+    renderInsights();
+}
+
+async function showInsights() {
+    els.insightsModal.classList.remove("hidden");
+    els.insightsContent.innerHTML = "<p class='hint'>Loading…</p>";
+    try {
+        await loadInsights();
+    } catch (ex) {
+        els.insightsContent.innerHTML = "";
+        els.insightsContent.appendChild(el("p", "hint", ex.message));
+    }
+}
+
 els.userSelect.addEventListener("change", async () => {
     state.userId = els.userSelect.value;
     localStorage.setItem(USER_KEY, state.userId);
@@ -870,6 +1001,9 @@ els.userSelect.addEventListener("change", async () => {
     localStorage.removeItem(CONV_KEY);
     state.notifications = [];
     state.notificationCursor = 0;
+    state.insights = [];
+    state.insightPreferences = {};
+    els.insightsContent.innerHTML = "";
     els.notificationBadge.textContent = "";
     els.messages.innerHTML = "";
     hideTrace();
@@ -890,6 +1024,28 @@ els.refreshMcp.addEventListener("click", async () => { await loadMcpStatus(); to
 els.toolsButton.addEventListener("click", showTools);
 els.toolsClose.addEventListener("click", () => els.toolsModal.classList.add("hidden"));
 els.toolsModal.addEventListener("click", (ev) => { if (ev.target === els.toolsModal) els.toolsModal.classList.add("hidden"); });
+els.insightsButton.addEventListener("click", () => void showInsights());
+els.insightsClose.addEventListener("click", () => els.insightsModal.classList.add("hidden"));
+els.insightsModal.addEventListener("click", (ev) => {
+    if (ev.target === els.insightsModal) els.insightsModal.classList.add("hidden");
+});
+els.insightFilter.addEventListener("change", renderInsights);
+els.insightSettingsSave.addEventListener("click", async () => {
+    const settings = {
+        timezone: els.insightTimezone.value.trim() || "UTC",
+        aiClassificationEnabled: els.insightAi.checked
+    };
+    try {
+        state.proactiveSettings = await api("/api/proactive/settings?userId=" + encodeURIComponent(state.userId), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(settings)
+        });
+        els.insightTimezone.value = state.proactiveSettings.timezone;
+        els.insightAi.checked = state.proactiveSettings.aiClassificationEnabled;
+        toast("Insight settings saved");
+    } catch (ex) { toast(ex.message, true); }
+});
 els.notificationsButton.addEventListener("click", () => {
     void loadNotifications();
     els.notificationsModal.classList.remove("hidden");

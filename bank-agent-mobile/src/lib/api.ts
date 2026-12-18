@@ -19,6 +19,7 @@ import type {
   OrderRow,
   ProjectionPoint,
   ProactiveInsight,
+  ProactiveSettings,
   PushStatus,
   ReportRow,
   RunStatus,
@@ -255,6 +256,18 @@ export class BankApiClient {
       method: 'PUT',
       params: { userId },
       body: changes,
+    });
+  }
+
+  getProactiveSettings(userId: string): Promise<ProactiveSettings> {
+    return this.request<ProactiveSettings>('/api/proactive/settings', { params: { userId } });
+  }
+
+  updateProactiveSettings(userId: string, settings: ProactiveSettings): Promise<ProactiveSettings> {
+    return this.request<ProactiveSettings>('/api/proactive/settings', {
+      method: 'PUT',
+      params: { userId },
+      body: settings,
     });
   }
 

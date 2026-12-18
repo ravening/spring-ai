@@ -267,3 +267,22 @@ button.block { width: 100%; }
 .notification-head { display: flex; align-items: center; gap: 8px; color: #10251B; }
 .notification-dot { color: #0B6E4F; font-size: 10px; }
 .notification-row p { margin: 4px 0; font-size: 13px; color: #40564B; }
+
+.modal-card.wide { width: min(860px, 94vw); }
+.insight-settings { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.insight-settings label, .insight-filter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.insight-settings input[type="text"] { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; min-width: 190px; }
+.insight-settings .insight-check { flex-direction: row; align-items: center; padding-bottom: 8px; color: var(--text); }
+.insight-preferences { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
+.insight-preference { display: flex; align-items: center; gap: 5px; font-size: 12px; text-transform: capitalize; }
+.insight-filter { margin-bottom: 12px; align-items: flex-start; }
+.insight-filter select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.insight-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #fff; }
+.insight-card-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.insight-body { font-size: 13px; line-height: 1.5; }
+.insight-body table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.insight-body th, .insight-body td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
+.projection-list { background: #f0f7f3; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.projection-list h3 { margin-top: 0; color: #0b6e4f; }
+.projection-row { border-top: 1px solid #d8e8de; padding: 7px 0; font-size: 12px; }
+.projection-row p { margin: 3px 0; }
