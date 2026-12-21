@@ -1,0 +1,58 @@
+services:
+  # ---- Temporal server (dev mode) ----
+  temporal:
+    image: temporalio/temporal:1.41.1
+    command: server start-dev --ip 0.0.0.0 --log-level warn
+    ports:
+      - "7233:7233"   # gRPC
+      - "8233:8233"   # Web UI
+    healthcheck:
+      test: ["CMD", "tctl", "cluster", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bank-net
+
+  # ---- MCP server ----
+  mcp:
+    build:
+      context: .
+      target: mcp
+    ports:
+      - "8196:8196"
+    environment:
+      BANK_MCP_PORT: "8196"
+    networks:
+      - bank-net
+
+  # ---- Bank app ----
+  app:
+    build:
+      context: .
+      target: app
+    ports:
+      - "8195:8195"
+    env_file:
+      - .env
+    environment:
+      # Override defaults to use docker-compose service names
+      TEMPORAL_TARGET: temporal:7233
+      BANK_MCP_URL: http://mcp:8196
+      BANK_PORT: "8195"
+    volumes:
+      - bank-data:/app/data
+    depends_on:
+      temporal:
+        condition: service_healthy
+      mcp:
+        condition: service_started
+    networks:
+      - bank-net
+
+volumes:
+  bank-data:
+
+networks:
+  bank-net:
+    driver: bridge

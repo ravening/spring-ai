@@ -1,0 +1,11 @@
+target/
+data/
+*.log
+.git/
+.gitignore
+Dockerfile
+.dockerignore
+docker-compose.yml
+.env*
+README.md
+run-*.sh
