@@ -1,0 +1,84 @@
+# Azure production profile — the entire application runs in Azure.
+# Activated with AI_PROVIDER=azure or SPRING_PROFILES_ACTIVE=azure.
+#
+# All secrets (API keys, DB passwords, connection strings) come from Azure Key Vault
+# via the managed identity (see bank.keyvault), so they are NOT set here. The
+# resources themselves are provisioned by infra/main.bicep.
+spring:
+  application:
+    name: bank-agent-azure
+  # Conversation memory + document metadata in Azure Database for PostgreSQL
+  # (Flexible Server) instead of the local H2 file. Credentials are Key Vault secrets.
+  datasource:
+    url: ${AZURE_POSTGRES_JDBC_URL}
+    driver-class-name: org.postgresql.Driver
+    username: ${AZURE_POSTGRES_USER}
+    password: ${AZURE_POSTGRES_PASSWORD}
+  ai:
+    model:
+      # Embeddings come from an Azure AI Foundry / Azure OpenAI deployment, not the
+      # local MiniLM model.
+      embedding: openai
+    openai:
+      base-url: ${AZURE_OPENAI_ENDPOINT}
+      api-key: ${AZURE_OPENAI_API_KEY}
+      microsoft-foundry: true
+      chat:
+        model: ${AZURE_CHAT_DEPLOYMENT:gpt-4.1}
+        microsoft-deployment-name: ${AZURE_CHAT_DEPLOYMENT:gpt-4.1}
+      embedding:
+        options:
+          model: ${AZURE_EMBEDDING_DEPLOYMENT:text-embedding-3-small}
+        microsoft-deployment-name: ${AZURE_EMBEDDING_DEPLOYMENT:text-embedding-3-small}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Entra ID tenant: validates access tokens against the tenant's v2.0 keys.
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID}/v2.0
+          jwk-set-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID}/discovery/v2.0/keys
+
+bank:
+  auth:
+    # Entra ID replaces the demo token auth in Azure.
+    enabled: false
+  security:
+    entraid:
+      enabled: true
+  keyvault:
+    enabled: true
+    name: ${AZURE_KEY_VAULT_NAME}
+  storage:
+    # User uploads and synthesized voice audio go to the Storage Account container.
+    type: blob
+    account-name: ${AZURE_STORAGE_ACCOUNT_NAME}
+    container: ${AZURE_STORAGE_CONTAINER:bank-artifacts}
+  rag:
+    # RAG pipeline in Azure: embeddings from Foundry + vectors in Azure AI Search.
+    vector-store: azure-search
+  mcp:
+    # The MCP server runs as a second Container App; reach it over the internal
+    # Container Apps environment ingress.
+    url: ${BANK_MCP_URL}
+  voice:
+    enabled: ${BANK_VOICE_ENABLED:true}
+    # TTS/STT via Azure AI Foundry audio deployments.
+    base-url: ${AZURE_AUDIO_BASE_URL:${AZURE_OPENAI_ENDPOINT}}
+    api-key: ${AZURE_OPENAI_API_KEY}
+    stt-model: ${AZURE_STT_DEPLOYMENT:gpt-4o-mini-transcribe}
+    tts-model: ${AZURE_TTS_DEPLOYMENT:gpt-4o-mini-tts}
+    tts-voice: ${AZURE_TTS_VOICE:alloy}
+    azure:
+      enabled: true
+      # legacy: https://<resource>.openai.azure.com + api-version (safest for audio)
+      # unified: https://<resource>.openai.azure.com/openai/v1
+      mode: ${AZURE_AUDIO_MODE:legacy}
+      service-version: ${AZURE_AUDIO_API_VERSION:2025-03-01-preview}
+
+# Application Insights: set APPLICATIONINSIGHTS_CONNECTION_STRING (injected by the
+# Container Apps environment from the App Insights resource); AppInsightsConfig then
+# exports traces/metrics/logs through the Azure Monitor OpenTelemetry distro.
+management:
+  opentelemetry:
+    resource-attributes:
+      service.name: bank-agent-azure
